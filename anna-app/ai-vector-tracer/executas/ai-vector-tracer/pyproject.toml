@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tool-dev-ai-vector-tracer"
+version = "0.1.0"
+description = "Executa for the ai-vector-tracer Anna App"
+requires-python = ">=3.10"
+
+[project.scripts]
+"tool-dev-ai-vector-tracer" = "ai_vector_tracer_plugin:main"
+
+[tool.setuptools]
+py-modules = ["ai_vector_tracer_plugin"]

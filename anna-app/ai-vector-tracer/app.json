@@ -1,0 +1,7 @@
+{
+  "slug": "ai-vector-tracer",
+  "name": "AI Vector Tracer",
+  "tagline": "Turn images into clean, editable SVG — on your device",
+  "description": "Convert logos, icons, drawings and scans into clean, editable SVG. One editable path per color, no watermark. Tracing runs locally with zero Energy cost; optional AI tuning uses your own provider key and is off by default.",
+  "category": "creative"
+}

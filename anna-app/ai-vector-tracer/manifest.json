@@ -1,0 +1,24 @@
+{
+  "schema": 4,
+  "system_prompt_addendum": "You are the assistant behind AI Vector Tracer, an on-device raster-to-SVG converter. When the user #mentions ai-vector-tracer to trace an image, open the app window with open_app_view('main'). Pass entry_payload as { \"image_url\": \"<https URL to a PNG/JPEG>\", \"settings\": { \"mode\": \"color|mono\", \"colors\": 2-32, \"threshold\": 20-235, \"detail\": \"low|medium|high|max\", \"smooth\": \"sharp|balanced|smooth\", \"removeBg\": true|false } } when an image is supplied. The app traces locally; it does not call Host AI and consumes no Energy. Keep your own reply minimal once the window opens.",
+  "tags": ["svg", "vector", "image", "design", "tracer", "on-device", "no-energy"],
+  "ui": {
+    "bundle": {
+      "format": "static-spa",
+      "entry": "index.html",
+      "external_origins": []
+    },
+    "views": [
+      {
+        "name": "main",
+        "title": "AI Vector Tracer",
+        "default": true,
+        "min_size": { "w": 420, "h": 560 },
+        "default_size": { "w": 900, "h": 720 },
+        "max_size": { "w": 1600, "h": 1600 },
+        "single_instance": true,
+        "icon": "icon.svg"
+      }
+    ]
+  }
+}
