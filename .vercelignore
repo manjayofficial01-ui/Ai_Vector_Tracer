@@ -1,0 +1,9 @@
+node_modules
+dist
+mcp-server/node_modules
+mcp-server/package-lock.json
+docs/gestalt-audit
+RESEARCH.md
+my_vector_tracer.html
+package-lock.json
+.git
