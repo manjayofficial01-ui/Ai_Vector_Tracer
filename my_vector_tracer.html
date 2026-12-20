@@ -1,0 +1,1431 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VectorTrace — Image to Vector Converter</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+<script src="https://cdn.jsdelivr.net/npm/imagetracerjs@1.2.6/imagetracer_v1.2.6.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/svg2pdf.js@2.2.4/dist/svg2pdf.umd.min.js"></script>
+
+<style>
+/* ========== RESET & BASE ========== */
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+html { font-size:16px; -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale; }
+body {
+  font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  background:#fafafa; color:#18181b; overflow:hidden; height:100vh;
+}
+img { max-width:100%; display:block; }
+button { font-family:inherit; cursor:pointer; border:none; background:none; }
+input, select { font-family:inherit; }
+
+/* ========== DESIGN TOKENS ========== */
+:root {
+  --bg:#fafafa; --surface:#fff; --surface-muted:#f4f4f5;
+  --border:#e4e4e7; --border-light:#f0f0f0;
+  --text-1:#18181b; --text-2:#71717a; --text-3:#a1a1aa;
+  --primary:#18181b; --primary-hover:#27272a;
+  --accent:#6366f1; --accent-light:#eef2ff;
+  --success:#16a34a; --danger:#dc2626;
+  --r-sm:8px; --r-md:12px; --r-lg:16px; --r-xl:20px;
+  --sh-sm:0 1px 2px rgba(0,0,0,.04);
+  --sh-md:0 4px 20px rgba(0,0,0,.05);
+  --sh-lg:0 8px 30px rgba(0,0,0,.08);
+  --tr:.2s ease;
+}
+
+/* ========== HEADER ========== */
+.header {
+  height:60px; background:var(--surface); border-bottom:1px solid var(--border);
+  display:flex; align-items:center; justify-content:space-between;
+  padding:0 24px; z-index:100; position:relative;
+}
+.header-left { display:flex; align-items:center; gap:12px; }
+.logo-icon { color:var(--text-1); }
+.logo-text { font-size:18px; font-weight:600; letter-spacing:-.5px; }
+.header-file {
+  font-size:13px; color:var(--text-2); padding:4px 12px;
+  background:var(--surface-muted); border-radius:var(--r-sm);
+  max-width:260px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.header-right { display:flex; align-items:center; gap:8px; }
+.btn-ghost {
+  padding:8px 16px; border-radius:var(--r-sm); font-size:13px; font-weight:500;
+  color:var(--text-2); transition:all var(--tr); border:1px solid transparent;
+}
+.btn-ghost:hover { background:var(--surface-muted); color:var(--text-1); }
+.btn-icon {
+  width:36px; height:36px; border-radius:var(--r-sm); display:flex;
+  align-items:center; justify-content:center; color:var(--text-2); transition:all var(--tr);
+}
+.btn-icon:hover { background:var(--surface-muted); color:var(--text-1); }
+
+/* ========== UPLOAD STATE ========== */
+.upload-state {
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  height:calc(100vh - 60px); padding:40px 24px; text-align:center;
+  animation:fadeIn .4s ease;
+}
+@keyframes fadeIn { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:none} }
+.upload-title { font-size:42px; font-weight:600; letter-spacing:-1.6px; line-height:1.12; margin-bottom:16px; }
+.upload-subtitle { font-size:17px; color:var(--text-2); margin-bottom:40px; max-width:480px; line-height:1.6; }
+.upload-zone {
+  width:100%; max-width:620px; padding:64px 40px;
+  border:2px dashed var(--border); border-radius:var(--r-xl);
+  cursor:pointer; transition:all .25s ease; position:relative; overflow:hidden;
+}
+.upload-zone:hover, .upload-zone.dragover {
+  border-color:var(--accent); background:var(--accent-light);
+}
+.upload-zone.dragover { transform:scale(1.01); }
+.upload-zone-icon { margin-bottom:20px; color:var(--text-3); transition:color var(--tr); }
+.upload-zone:hover .upload-zone-icon, .upload-zone.dragover .upload-zone-icon { color:var(--accent); }
+.upload-zone-text { font-size:16px; font-weight:500; color:var(--text-1); margin-bottom:8px; }
+.upload-zone-hint { font-size:13px; color:var(--text-3); }
+.upload-zone-btn {
+  margin-top:20px; padding:12px 32px; background:var(--primary); color:#fff;
+  border-radius:var(--r-md); font-size:14px; font-weight:500;
+  transition:all var(--tr); display:inline-flex; align-items:center; gap:8px;
+}
+.upload-zone-btn:hover { background:var(--primary-hover); transform:translateY(-1px); box-shadow:var(--sh-md); }
+.upload-examples { margin-top:32px; display:flex; gap:12px; align-items:center; }
+.upload-examples-label { font-size:13px; color:var(--text-3); }
+.example-btn {
+  padding:6px 14px; border:1px solid var(--border); border-radius:var(--r-sm);
+  font-size:12px; color:var(--text-2); background:var(--surface); transition:all var(--tr);
+}
+.example-btn:hover { border-color:var(--accent); color:var(--accent); }
+.upload-privacy {
+  margin-top:32px; font-size:12px; color:var(--text-3);
+  display:flex; align-items:center; gap:6px; justify-content:center;
+}
+
+/* ========== WORKSPACE ========== */
+.workspace {
+  display:grid; grid-template-columns:1fr 340px;
+  height:calc(100vh - 60px); animation:fadeIn .3s ease;
+}
+.workspace-main {
+  display:flex; flex-direction:column;
+  border-right:1px solid var(--border); min-width:0;
+}
+
+/* View Tabs */
+.view-tabs {
+  display:flex; gap:2px; padding:10px 16px;
+  background:var(--surface); border-bottom:1px solid var(--border-light);
+}
+.view-tab {
+  padding:7px 18px; font-size:13px; font-weight:500; color:var(--text-2);
+  border-radius:var(--r-sm); transition:all var(--tr);
+}
+.view-tab:hover { color:var(--text-1); background:var(--surface-muted); }
+.view-tab.active { color:#fff; background:var(--primary); }
+
+/* Preview Area */
+.preview-wrap {
+  flex:1; position:relative; overflow:hidden;
+  display:flex; align-items:center; justify-content:center;
+}
+.preview-checkerboard {
+  position:absolute; inset:0;
+  background-color:#fff;
+  background-image:
+    linear-gradient(45deg,#f1f1f1 25%,transparent 25%),
+    linear-gradient(-45deg,#f1f1f1 25%,transparent 25%),
+    linear-gradient(45deg,transparent 75%,#f1f1f1 75%),
+    linear-gradient(-45deg,transparent 75%,#f1f1f1 75%);
+  background-size:20px 20px;
+  background-position:0 0,0 10px,10px -10px,-10px 0;
+}
+.preview-content {
+  position:relative; display:flex; align-items:center; justify-content:center;
+  transition:transform .15s ease; will-change:transform;
+}
+.preview-original {
+  position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+  pointer-events:none;
+}
+.preview-original img {
+  max-width:100%; max-height:100%; width:auto; height:auto;
+  object-fit:contain;
+}
+.preview-vector {
+  position:relative; display:flex; align-items:center; justify-content:center;
+}
+.preview-vector svg {
+  max-width:100%; max-height:100%; width:auto; height:auto; display:block;
+}
+
+/* Compare */
+.compare-divider {
+  position:absolute; top:0; bottom:0; width:2px;
+  background:var(--accent); z-index:10; cursor:ew-resize;
+  display:none; transition:none;
+}
+.compare-divider::after {
+  content:''; position:absolute; top:50%; left:50%;
+  transform:translate(-50%,-50%);
+  width:32px; height:32px; border-radius:50%;
+  background:var(--accent); border:3px solid #fff;
+  box-shadow:0 2px 10px rgba(0,0,0,.2);
+}
+.compare-divider::before {
+  content:'◂▸'; position:absolute; top:50%; left:50%;
+  transform:translate(-50%,-50%); z-index:1;
+  color:#fff; font-size:10px; letter-spacing:-1px; font-weight:700;
+}
+.preview-wrap.mode-compare .compare-divider { display:block; }
+.preview-wrap.mode-compare .preview-vector {
+  clip-path:inset(0 0 0 var(--compare-pos,50%));
+}
+.preview-wrap.mode-original .preview-vector { opacity:0; pointer-events:none; }
+.preview-wrap.mode-vector .preview-original { opacity:0; }
+.preview-wrap.mode-compare .preview-original,
+.preview-wrap.mode-compare .preview-vector { opacity:1; pointer-events:auto; }
+
+/* Loading Overlay */
+.loading-overlay {
+  position:absolute; inset:0; background:rgba(255,255,255,.85);
+  display:none; align-items:center; justify-content:center; z-index:50;
+  flex-direction:column; gap:16px;
+}
+.loading-overlay.active { display:flex; }
+.spinner {
+  width:36px; height:36px; border:3px solid var(--border);
+  border-top-color:var(--accent); border-radius:50%;
+  animation:spin .7s linear infinite;
+}
+@keyframes spin { to{transform:rotate(360deg)} }
+.loading-text { font-size:14px; color:var(--text-2); font-weight:500; }
+
+/* Zoom Bar */
+.zoom-bar {
+  display:flex; align-items:center; justify-content:center; gap:4px;
+  padding:8px 16px; background:var(--surface); border-top:1px solid var(--border-light);
+}
+.zoom-btn {
+  width:32px; height:32px; border-radius:var(--r-sm); display:flex;
+  align-items:center; justify-content:center; color:var(--text-2); transition:all var(--tr);
+}
+.zoom-btn:hover { background:var(--surface-muted); color:var(--text-1); }
+.zoom-level {
+  font-size:12px; font-weight:500; color:var(--text-2); min-width:48px;
+  text-align:center;
+}
+.zoom-fit {
+  padding:5px 12px; font-size:11px; font-weight:500; color:var(--text-2);
+  border-radius:var(--r-sm); transition:all var(--tr);
+}
+.zoom-fit:hover { background:var(--surface-muted); color:var(--text-1); }
+
+/* Stats Bar */
+.stats-bar {
+  display:flex; align-items:center; justify-content:center; gap:8px;
+  padding:8px 16px; background:var(--surface-muted);
+  border-top:1px solid var(--border-light); font-size:12px; color:var(--text-2);
+}
+.stats-bar .stat-val { font-weight:600; color:var(--text-1); }
+.stats-sep { color:var(--text-3); }
+
+/* ========== SIDEBAR / SETTINGS ========== */
+.sidebar {
+  background:var(--surface); overflow-y:auto; padding:0;
+}
+.sidebar::-webkit-scrollbar { width:4px; }
+.sidebar::-webkit-scrollbar-thumb { background:var(--border); border-radius:2px; }
+.sidebar-header {
+  padding:18px 24px; border-bottom:1px solid var(--border-light);
+}
+.sidebar-header h2 { font-size:15px; font-weight:600; letter-spacing:-.3px; }
+.sidebar-body { padding:20px 24px; display:flex; flex-direction:column; gap:20px; }
+
+/* Setting Groups */
+.setting-group { display:flex; flex-direction:column; gap:8px; }
+.setting-label {
+  display:flex; justify-content:space-between; align-items:center;
+}
+.setting-label label { font-size:13px; font-weight:500; color:var(--text-1); }
+.setting-val {
+  font-size:12px; font-weight:600; color:var(--accent);
+  background:var(--accent-light); padding:2px 8px; border-radius:20px;
+}
+
+/* Mode Toggle */
+.mode-toggle {
+  display:flex; gap:2px; padding:3px;
+  background:var(--surface-muted); border-radius:var(--r-md);
+}
+.mode-toggle-btn {
+  flex:1; padding:8px 16px; font-size:13px; font-weight:500;
+  color:var(--text-2); border-radius:var(--r-sm); transition:all var(--tr);
+  text-align:center;
+}
+.mode-toggle-btn:hover { color:var(--text-1); }
+.mode-toggle-btn.active {
+  background:var(--surface); color:var(--text-1);
+  box-shadow:var(--sh-sm);
+}
+
+/* Select */
+.setting-select {
+  width:100%; padding:9px 12px; border:1px solid var(--border);
+  border-radius:var(--r-md); font-size:13px; color:var(--text-1);
+  background:var(--surface); outline:none; transition:border-color var(--tr);
+  appearance:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2371717a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;
+  background-position:right 12px center;
+}
+.setting-select:focus { border-color:var(--accent); }
+.setting-select option { font-family:inherit; }
+
+/* Custom Sliders */
+.slider-wrap { position:relative; }
+input[type="range"] {
+  -webkit-appearance:none; appearance:none;
+  width:100%; height:6px; border-radius:3px;
+  background:var(--border); outline:none; cursor:pointer;
+  transition:background .15s ease;
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance:none; appearance:none;
+  width:18px; height:18px; border-radius:50%;
+  background:var(--primary); border:3px solid var(--surface);
+  box-shadow:0 1px 4px rgba(0,0,0,.15); cursor:pointer;
+  transition:transform .15s ease, box-shadow .15s ease;
+}
+input[type="range"]::-webkit-slider-thumb:hover {
+  transform:scale(1.15); box-shadow:0 2px 8px rgba(0,0,0,.2);
+}
+input[type="range"]::-webkit-slider-thumb:active { transform:scale(1.05); }
+input[type="range"]::-moz-range-thumb {
+  width:18px; height:18px; border-radius:50%;
+  background:var(--primary); border:3px solid var(--surface);
+  box-shadow:0 1px 4px rgba(0,0,0,.15); cursor:pointer;
+}
+.slider-range {
+  display:flex; justify-content:space-between; margin-top:2px;
+}
+.slider-range span { font-size:10px; color:var(--text-3); }
+
+/* Checkbox */
+.checkbox-row {
+  display:flex; align-items:center; gap:10px; cursor:pointer;
+}
+.checkbox-row input[type="checkbox"] {
+  width:18px; height:18px; accent-color:var(--accent); cursor:pointer;
+}
+.checkbox-row label {
+  font-size:13px; color:var(--text-1); cursor:pointer; font-weight:500;
+}
+
+/* Advanced Toggle */
+.advanced-toggle {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:10px 0; cursor:pointer;
+}
+.advanced-toggle-text {
+  font-size:12px; font-weight:500; color:var(--text-2);
+}
+.advanced-toggle-icon { transition:transform var(--tr); color:var(--text-3); }
+.advanced-toggle.open .advanced-toggle-icon { transform:rotate(180deg); }
+.advanced-settings {
+  display:none; flex-direction:column; gap:16px;
+  padding-top:8px;
+}
+.advanced-toggle.open + .advanced-settings { display:flex; }
+
+/* Divider */
+.sidebar-divider {
+  height:1px; background:var(--border-light); margin:4px 0;
+}
+
+/* Action Buttons */
+.actions { display:flex; flex-direction:column; gap:10px; margin-top:4px; }
+.btn-primary {
+  width:100%; padding:13px 24px; background:var(--primary); color:#fff;
+  border-radius:var(--r-md); font-size:14px; font-weight:500;
+  transition:all var(--tr); display:flex; align-items:center;
+  justify-content:center; gap:8px;
+}
+.btn-primary:hover { background:var(--primary-hover); transform:translateY(-1px); box-shadow:var(--sh-md); }
+.btn-primary:active { transform:translateY(0); }
+.btn-primary:disabled { opacity:.5; cursor:not-allowed; transform:none; box-shadow:none; }
+.btn-secondary {
+  width:100%; padding:11px 24px; background:var(--surface); color:var(--text-1);
+  border:1px solid var(--border); border-radius:var(--r-md);
+  font-size:13px; font-weight:500; transition:all var(--tr);
+  display:flex; align-items:center; justify-content:center; gap:8px;
+}
+.btn-secondary:hover { background:var(--surface-muted); border-color:var(--text-3); }
+.btn-secondary:disabled { opacity:.5; cursor:not-allowed; }
+
+/* ========== TOAST ========== */
+.toast-container {
+  position:fixed; bottom:24px; right:24px; z-index:9999;
+  display:flex; flex-direction:column; gap:8px;
+}
+.toast {
+  padding:12px 20px; border-radius:var(--r-md); font-size:13px;
+  font-weight:500; display:flex; align-items:center; gap:8px;
+  box-shadow:var(--sh-lg); animation:toastIn .3s ease forwards;
+  min-width:240px;
+}
+.toast.success { background:#f0fdf4; color:#166534; border:1px solid #bbf7d0; }
+.toast.error { background:#fef2f2; color:#991b1b; border:1px solid #fecaca; }
+.toast.info { background:#eff6ff; color:#1e40af; border:1px solid #bfdbfe; }
+.toast.removing { animation:toastOut .3s ease forwards; }
+@keyframes toastIn { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:none} }
+@keyframes toastOut { from{opacity:1;transform:none} to{opacity:0;transform:translateY(16px)} }
+
+/* ========== RESPONSIVE ========== */
+@media (max-width:900px) {
+  .workspace {
+    grid-template-columns:1fr;
+    grid-template-rows:1fr auto;
+  }
+  .workspace-main { border-right:none; border-bottom:1px solid var(--border); }
+  .sidebar {
+    max-height:40vh; border-top:1px solid var(--border);
+  }
+  .upload-title { font-size:28px; letter-spacing:-1px; }
+  .upload-subtitle { font-size:15px; }
+  .upload-zone { padding:40px 24px; }
+}
+@media (max-width:600px) {
+  .header-file { display:none; }
+  .workspace { grid-template-rows:1fr 50vh; }
+  .sidebar-body { padding:16px; gap:16px; }
+}
+
+/* ========== HIDDEN ========== */
+.hidden { display:none !important; }
+#fileInput { display:none; }
+
+/* ========== DROP ZONE BG ========== */
+.upload-zone .drop-icon-wrap {
+  width:64px; height:64px; border-radius:var(--r-xl);
+  background:var(--surface-muted); display:flex;
+  align-items:center; justify-content:center; margin:0 auto 20px;
+  transition:all var(--tr);
+}
+.upload-zone:hover .drop-icon-wrap {
+  background:var(--accent-light); transform:scale(1.05);
+}
+</style>
+</head>
+
+<body>
+
+<!-- ===== HEADER ===== -->
+<header class="header" id="header">
+  <div class="header-left">
+    <svg class="logo-icon" width="26" height="26" viewBox="0 0 28 28" fill="none">
+      <path d="M4 4L14 24L24 4" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M8 12L14 22L20 12" fill="currentColor" opacity=".15"/>
+    </svg>
+    <span class="logo-text">VectorTrace</span>
+    <span class="header-file hidden" id="headerFile"></span>
+  </div>
+  <div class="header-right">
+    <button class="btn-ghost hidden" id="btnNewImage" onclick="resetApp()">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+      New Image
+    </button>
+  </div>
+</header>
+
+<!-- ===== UPLOAD STATE ===== -->
+<div class="upload-state" id="uploadState">
+  <h1 class="upload-title">Image to Vector</h1>
+  <p class="upload-subtitle">Transform raster images into scalable, beautifully clean vector graphics — right in your browser.</p>
+
+  <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileInput').click()">
+    <div class="drop-icon-wrap">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+      </svg>
+    </div>
+    <div class="upload-zone-text">Drop an image here</div>
+    <div class="upload-zone-hint">or click to browse — PNG, JPG, WEBP</div>
+    <button class="upload-zone-btn" onclick="event.stopPropagation();document.getElementById('fileInput').click()">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+      Upload image
+    </button>
+  </div>
+
+  <div class="upload-examples">
+    <span class="upload-examples-label">Try an example:</span>
+    <button class="example-btn" onclick="loadExample('logo')">Logo</button>
+    <button class="example-btn" onclick="loadExample('icon')">Icon</button>
+    <button class="example-btn" onclick="loadExample('art')">Artwork</button>
+    <button class="example-btn" onclick="loadExample('sketch')">Sketch</button>
+  </div>
+
+  <div class="upload-privacy">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+    Your images stay on your device — nothing is uploaded to a server.
+  </div>
+</div>
+
+<!-- ===== WORKSPACE ===== -->
+<div class="workspace hidden" id="workspace">
+  <div class="workspace-main">
+    <div class="view-tabs">
+      <button class="view-tab" data-view="original" onclick="setView('original')">Original</button>
+      <button class="view-tab active" data-view="vector" onclick="setView('vector')">Vector</button>
+      <button class="view-tab" data-view="compare" onclick="setView('compare')">Compare</button>
+    </div>
+
+    <div class="preview-wrap mode-vector" id="previewWrap">
+      <div class="preview-checkerboard"></div>
+
+      <div class="preview-content" id="previewContent">
+        <div class="preview-original" id="previewOriginal">
+          <img id="originalImg" alt="Original">
+        </div>
+        <div class="preview-vector" id="previewVector"></div>
+      </div>
+
+      <div class="compare-divider" id="compareDivider"></div>
+
+      <div class="loading-overlay" id="loadingOverlay">
+        <div class="spinner"></div>
+        <div class="loading-text" id="loadingText">Tracing image…</div>
+      </div>
+    </div>
+
+    <div class="zoom-bar">
+      <button class="zoom-btn" onclick="zoomBy(-0.25)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+      </button>
+      <span class="zoom-level" id="zoomLevel">100%</span>
+      <button class="zoom-btn" onclick="zoomBy(0.25)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+      </button>
+      <button class="zoom-fit" onclick="fitToView()">Fit</button>
+    </div>
+
+    <div class="stats-bar" id="statsBar">
+      <span><span class="stat-val" id="statPaths">0</span> paths</span>
+      <span class="stats-sep">·</span>
+      <span><span class="stat-val" id="statColors">0</span> colors</span>
+      <span class="stats-sep">·</span>
+      <span><span class="stat-val" id="statSize">0</span> KB</span>
+      <span class="stats-sep">·</span>
+      <span><span class="stat-val" id="statTime">0</span> ms</span>
+    </div>
+  </div>
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="sidebar-header">
+      <h2>Trace Settings</h2>
+    </div>
+    <div class="sidebar-body">
+
+      <!-- Mode -->
+      <div class="setting-group">
+        <div class="setting-label"><label>Mode</label></div>
+        <div class="mode-toggle">
+          <button class="mode-toggle-btn active" data-mode="color" onclick="setMode('color')">Color</button>
+          <button class="mode-toggle-btn" data-mode="bw" onclick="setMode('bw')">B&amp;W</button>
+        </div>
+      </div>
+
+      <!-- Preset -->
+      <div class="setting-group">
+        <div class="setting-label"><label>Preset</label></div>
+        <select class="setting-select" id="presetSelect" onchange="applyPreset(this.value)">
+          <option value="custom">Custom</option>
+          <option value="logo">Logo</option>
+          <option value="illustration" selected>Illustration</option>
+          <option value="photo">Photo</option>
+          <option value="sketch">Sketch</option>
+        </select>
+      </div>
+
+      <div class="sidebar-divider"></div>
+
+      <!-- Colors -->
+      <div class="setting-group" id="colorsGroup">
+        <div class="setting-label">
+          <label>Colors</label>
+          <span class="setting-val" id="colorsVal">16</span>
+        </div>
+        <input type="range" id="colorsSlider" min="2" max="64" value="16" oninput="updateSetting('colors',this.value);updateSliderFill(this)">
+        <div class="slider-range"><span>2</span><span>64</span></div>
+      </div>
+
+      <!-- Detail -->
+      <div class="setting-group">
+        <div class="setting-label">
+          <label>Detail</label>
+          <span class="setting-val" id="detailVal">75%</span>
+        </div>
+        <input type="range" id="detailSlider" min="1" max="100" value="75" oninput="updateSetting('detail',this.value);updateSliderFill(this)">
+        <div class="slider-range"><span>Low</span><span>High</span></div>
+      </div>
+
+      <!-- Smoothing -->
+      <div class="setting-group">
+        <div class="setting-label">
+          <label>Smoothing</label>
+          <span class="setting-val" id="smoothingVal">35%</span>
+        </div>
+        <input type="range" id="smoothingSlider" min="0" max="100" value="35" oninput="updateSetting('smoothing',this.value);updateSliderFill(this)">
+        <div class="slider-range"><span>Rough</span><span>Smooth</span></div>
+      </div>
+
+      <!-- Noise -->
+      <div class="setting-group">
+        <div class="setting-label">
+          <label>Noise Removal</label>
+          <span class="setting-val" id="noiseVal">10%</span>
+        </div>
+        <input type="range" id="noiseSlider" min="0" max="50" value="10" oninput="updateSetting('noiseRemoval',this.value);updateSliderFill(this)">
+        <div class="slider-range"><span>None</span><span>High</span></div>
+      </div>
+
+      <!-- B&W Threshold -->
+      <div class="setting-group hidden" id="thresholdGroup">
+        <div class="setting-label">
+          <label>Threshold</label>
+          <span class="setting-val" id="thresholdVal">128</span>
+        </div>
+        <input type="range" id="thresholdSlider" min="0" max="255" value="128" oninput="updateSetting('threshold',this.value);updateSliderFill(this)">
+        <div class="slider-range"><span>0</span><span>255</span></div>
+      </div>
+
+      <!-- Remove BG -->
+      <div class="setting-group">
+        <label class="checkbox-row">
+          <input type="checkbox" id="removeBg" onchange="updateSetting('removeBackground',this.checked)">
+          <label for="removeBg">Remove white background</label>
+        </label>
+      </div>
+
+      <!-- Advanced -->
+      <div class="advanced-toggle" onclick="this.classList.toggle('open')">
+        <span class="advanced-toggle-text">Advanced settings</span>
+        <svg class="advanced-toggle-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+      </div>
+      <div class="advanced-settings">
+        <div class="setting-group">
+          <div class="setting-label">
+            <label>Path Precision</label>
+            <span class="setting-val" id="precisionVal">2</span>
+          </div>
+          <input type="range" id="precisionSlider" min="0" max="5" value="2" oninput="updateSetting('precision',this.value);updateSliderFill(this)">
+          <div class="slider-range"><span>0</span><span>5</span></div>
+        </div>
+        <div class="setting-group">
+          <div class="setting-label">
+            <label>Max Image Size</label>
+            <span class="setting-val" id="maxSizeVal">1600px</span>
+          </div>
+          <input type="range" id="maxSizeSlider" min="400" max="4000" step="100" value="1600" oninput="updateSetting('maxSize',this.value);updateSliderFill(this)">
+          <div class="slider-range"><span>400px</span><span>4000px</span></div>
+        </div>
+      </div>
+
+      <div class="sidebar-divider"></div>
+
+      <!-- Actions -->
+      <div class="actions">
+        <button class="btn-primary" id="btnTrace" onclick="doTrace()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          Re-Trace Image
+        </button>
+        <button class="btn-secondary" id="btnExportSvg" onclick="exportSVG()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Export SVG
+        </button>
+        <button class="btn-secondary" id="btnExportPdf" onclick="exportPDF()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><polyline points="9 15 12 12 15 15"/></svg>
+          Export PDF (Vector)
+        </button>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- Hidden file input -->
+<input type="file" id="fileInput" accept="image/png,image/jpeg,image/webp,image/gif" onchange="handleFileSelect(event)">
+
+<!-- Toast container -->
+<div class="toast-container" id="toastContainer"></div>
+
+
+<script>
+/* ================================================================
+   1. DOM REFERENCES
+   ================================================================ */
+const $ = id => document.getElementById(id);
+const uploadState   = $('uploadState');
+const workspace     = $('workspace');
+const previewWrap   = $('previewWrap');
+const previewVector = $('previewVector');
+const previewOriginal = $('previewOriginal');
+const originalImg   = $('originalImg');
+const previewContent = $('previewContent');
+const loadingOverlay = $('loadingOverlay');
+const loadingText   = $('loadingText');
+const uploadZone    = $('uploadZone');
+const fileInput     = $('fileInput');
+const compareDivider = $('compareDivider');
+const headerFile    = $('headerFile');
+
+/* ================================================================
+   2. STATE
+   ================================================================ */
+const state = {
+  file: null,
+  fileName: '',
+  imageData: null,
+  svgString: '',
+  svgElement: null,
+  imageWidth: 0,
+  imageHeight: 0,
+  processing: false,
+  mode: 'color',
+  settings: {
+    colors: 16,
+    detail: 75,
+    smoothing: 35,
+    noiseRemoval: 10,
+    threshold: 128,
+    removeBackground: false,
+    precision: 2,
+    maxSize: 1600
+  },
+  preview: {
+    mode: 'vector',
+    zoom: 1,
+    panX: 0,
+    panY: 0,
+    comparePos: 50
+  }
+};
+
+/* ================================================================
+   3. PRESETS
+   ================================================================ */
+const presets = {
+  logo:        { colors:6,  detail:85, smoothing:20, noiseRemoval:5,  threshold:128, removeBackground:true },
+  illustration:{ colors:16, detail:75, smoothing:35, noiseRemoval:10, threshold:128, removeBackground:false },
+  photo:       { colors:48, detail:60, smoothing:45, noiseRemoval:15, threshold:128, removeBackground:false },
+  sketch:      { colors:2,  detail:80, smoothing:15, noiseRemoval:5,  threshold:128, removeBackground:true }
+};
+
+/* ================================================================
+   4. UTILITY
+   ================================================================ */
+function debounce(fn, ms) {
+  let t;
+  return function(...a) { clearTimeout(t); t = setTimeout(() => fn(...a), ms); };
+}
+
+function showToast(msg, type='info') {
+  const c = $('toastContainer');
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  t.textContent = msg;
+  c.appendChild(t);
+  setTimeout(() => { t.classList.add('removing'); setTimeout(() => t.remove(), 300); }, 3500);
+}
+
+function updateSliderFill(el) {
+  const pct = ((el.value - el.min) / (el.max - el.min)) * 100;
+  el.style.background = `linear-gradient(to right, #18181b 0%, #18181b ${pct}%, #e4e4e7 ${pct}%, #e4e4e7 100%)`;
+}
+
+function updateAllSliderFills() {
+  document.querySelectorAll('input[type="range"]').forEach(updateSliderFill);
+}
+
+/* ================================================================
+   5. FILE HANDLING
+   ================================================================ */
+// Drag & Drop
+['dragenter','dragover'].forEach(e => {
+  uploadZone.addEventListener(e, ev => { ev.preventDefault(); uploadZone.classList.add('dragover'); });
+});
+['dragleave','drop'].forEach(e => {
+  uploadZone.addEventListener(e, ev => { ev.preventDefault(); uploadZone.classList.remove('dragover'); });
+});
+uploadZone.addEventListener('drop', ev => {
+  const files = ev.dataTransfer.files;
+  if (files.length) processFile(files[0]);
+});
+
+// Paste
+document.addEventListener('paste', ev => {
+  const items = ev.clipboardData?.items;
+  if (!items) return;
+  for (const item of items) {
+    if (item.type.startsWith('image/')) {
+      const file = item.getAsFile();
+      if (file) processFile(file);
+      break;
+    }
+  }
+});
+
+function handleFileSelect(ev) {
+  const files = ev.target.files;
+  if (files.length) processFile(files[0]);
+  ev.target.value = '';
+}
+
+async function processFile(file) {
+  const validTypes = ['image/png','image/jpeg','image/webp','image/gif'];
+  if (!validTypes.includes(file.type)) {
+    showToast('Unsupported format. Use PNG, JPG, or WEBP.', 'error');
+    return;
+  }
+  if (file.size > 25 * 1024 * 1024) {
+    showToast('File too large (max 25 MB).', 'error');
+    return;
+  }
+  state.file = file;
+  state.fileName = file.name.replace(/\.[^.]+$/, '');
+  headerFile.textContent = file.name;
+  headerFile.classList.remove('hidden');
+  $('btnNewImage').classList.remove('hidden');
+
+  uploadState.classList.add('hidden');
+  workspace.classList.remove('hidden');
+
+  await loadAndTrace(file);
+}
+
+/* ================================================================
+   6. IMAGE LOADING
+   ================================================================ */
+async function loadAndTrace(file) {
+  showLoading('Loading image…');
+
+  try {
+    const bitmap = await createImageBitmap(file);
+    const maxDim = state.settings.maxSize;
+    const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
+    const w = Math.max(1, Math.round(bitmap.width * scale));
+    const h = Math.max(1, Math.round(bitmap.height * scale));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(bitmap, 0, 0, w, h);
+
+    state.imageData = ctx.getImageData(0, 0, w, h);
+    state.imageWidth = w;
+    state.imageHeight = h;
+
+    // Show original
+    const url = URL.createObjectURL(file);
+    originalImg.src = url;
+
+    bitmap.close();
+
+    fitToView();
+    doTrace();
+
+  } catch(err) {
+    hideLoading();
+    showToast('Failed to load image: ' + err.message, 'error');
+  }
+}
+
+/* ================================================================
+   7. IMAGE PROCESSING
+   ================================================================ */
+function removeWhiteBackground(imageData, tolerance = 20) {
+  const d = new Uint8ClampedArray(imageData.data);
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i] >= 255 - tolerance && d[i+1] >= 255 - tolerance && d[i+2] >= 255 - tolerance) {
+      d[i+3] = 0;
+    }
+  }
+  return new ImageData(d, imageData.width, imageData.height);
+}
+
+function convertToMonochrome(imageData, threshold) {
+  const d = new Uint8ClampedArray(imageData.data);
+  for (let i = 0; i < d.length; i += 4) {
+    const lum = 0.2126 * d[i] + 0.7152 * d[i+1] + 0.0722 * d[i+2];
+    const v = lum < threshold ? 0 : 255;
+    d[i] = v; d[i+1] = v; d[i+2] = v;
+  }
+  return new ImageData(d, imageData.width, imageData.height);
+}
+
+/* ================================================================
+   8. TRACING
+   ================================================================ */
+function settingsToOptions(s, mode) {
+  const tolerance = 0.1 + (100 - s.detail) * 0.049;
+  return {
+    numberofcolors: mode === 'bw' ? 2 : s.colors,
+    colorsampling: 2,
+    colorquantcycles: 3,
+    ltres: tolerance,
+    qtres: tolerance,
+    pathomit: Math.round(s.noiseRemoval * 0.5),
+    rightangleenhance: true,
+    strokewidth: 0,
+    blurradius: mode === 'bw' ? 0 : Math.round(s.smoothing / 20),
+    blurdelta: 20,
+    roundcoords: s.precision,
+    scale: 1,
+    viewbox: true
+  };
+}
+
+function doTrace() {
+  if (!state.imageData) return;
+  state.processing = true;
+  showLoading('Tracing image…');
+
+  // Use setTimeout to allow UI to update before heavy processing
+  setTimeout(() => {
+    const start = performance.now();
+    try {
+      let processed = new ImageData(new Uint8ClampedArray(state.imageData.data), state.imageData.width, state.imageData.height);
+
+      if (state.settings.removeBackground) {
+        processed = removeWhiteBackground(processed, 20);
+      }
+      if (state.mode === 'bw') {
+        processed = convertToMonochrome(processed, state.settings.threshold);
+      }
+
+      const options = settingsToOptions(state.settings, state.mode);
+      const svgString = ImageTracer.imagedataToSVG(processed, options);
+      const elapsed = Math.round(performance.now() - start);
+
+      state.svgString = svgString;
+      updatePreview(svgString);
+      updateStats(svgString, elapsed);
+
+      state.processing = false;
+      hideLoading();
+
+    } catch(err) {
+      state.processing = false;
+      hideLoading();
+      showToast('Tracing failed: ' + err.message, 'error');
+      console.error(err);
+    }
+  }, 50);
+}
+
+/* ================================================================
+   9. PREVIEW
+   ================================================================ */
+function updatePreview(svgString) {
+  previewVector.innerHTML = svgString;
+  const svg = previewVector.querySelector('svg');
+  if (svg) {
+    svg.style.width = state.imageWidth + 'px';
+    svg.style.height = state.imageHeight + 'px';
+    svg.style.maxWidth = '100%';
+    svg.style.maxHeight = '100%';
+    state.svgElement = svg;
+  }
+}
+
+function setView(mode) {
+  state.preview.mode = mode;
+  previewWrap.className = `preview-wrap mode-${mode}`;
+  document.querySelectorAll('.view-tab').forEach(t => {
+    t.classList.toggle('active', t.dataset.view === mode);
+  });
+}
+
+function fitToView() {
+  const container = previewWrap;
+  const cw = container.clientWidth - 40;
+  const ch = container.clientHeight - 40;
+  const iw = state.imageWidth || 800;
+  const ih = state.imageHeight || 600;
+  const scale = Math.min(cw / iw, ch / ih, 2);
+
+  state.preview.zoom = scale;
+  state.preview.panX = 0;
+  state.preview.panY = 0;
+  updateTransform();
+}
+
+function zoomBy(delta) {
+  state.preview.zoom = Math.max(0.1, Math.min(10, state.preview.zoom + delta));
+  updateTransform();
+}
+
+function updateTransform() {
+  const { zoom, panX, panY } = state.preview;
+  previewContent.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
+  $('zoomLevel').textContent = Math.round(zoom * 100) + '%';
+}
+
+function updateStats(svgString, elapsed) {
+  const svg = previewVector.querySelector('svg');
+  if (!svg) return;
+
+  const paths = svg.querySelectorAll('path').length;
+  const colors = new Set();
+  svg.querySelectorAll('path').forEach(p => {
+    const f = p.getAttribute('fill');
+    if (f && f !== 'none') colors.add(f);
+  });
+
+  const sizeBytes = new Blob([svgString]).size;
+
+  $('statPaths').textContent = paths.toLocaleString();
+  $('statColors').textContent = colors.size;
+  $('statSize').textContent = (sizeBytes / 1024).toFixed(1);
+  $('statTime').textContent = elapsed;
+}
+
+function showLoading(text) {
+  loadingText.textContent = text;
+  loadingOverlay.classList.add('active');
+}
+function hideLoading() {
+  loadingOverlay.classList.remove('active');
+}
+
+/* ================================================================
+   10. COMPARE SLIDER
+   ================================================================ */
+let compareDragging = false;
+
+function initCompare() {
+  const wrap = previewWrap;
+
+  compareDivider.addEventListener('mousedown', e => { compareDragging = true; e.preventDefault(); });
+  window.addEventListener('mousemove', e => {
+    if (!compareDragging) return;
+    const rect = wrap.getBoundingClientRect();
+    const pos = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
+    state.preview.comparePos = pos;
+    wrap.style.setProperty('--compare-pos', pos + '%');
+    compareDivider.style.left = pos + '%';
+  });
+  window.addEventListener('mouseup', () => { compareDragging = false; });
+
+  // Touch support
+  compareDivider.addEventListener('touchstart', e => { compareDragging = true; e.preventDefault(); });
+  window.addEventListener('touchmove', e => {
+    if (!compareDragging) return;
+    const rect = wrap.getBoundingClientRect();
+    const touch = e.touches[0];
+    const pos = Math.max(0, Math.min(100, ((touch.clientX - rect.left) / rect.width) * 100));
+    state.preview.comparePos = pos;
+    wrap.style.setProperty('--compare-pos', pos + '%');
+    compareDivider.style.left = pos + '%';
+  }, { passive: true });
+  window.addEventListener('touchend', () => { compareDragging = false; });
+
+  // Click on preview to move divider in compare mode
+  wrap.addEventListener('click', e => {
+    if (state.preview.mode !== 'compare') return;
+    if (compareDragging) return;
+    const rect = wrap.getBoundingClientRect();
+    const pos = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
+    state.preview.comparePos = pos;
+    wrap.style.setProperty('--compare-pos', pos + '%');
+    compareDivider.style.left = pos + '%';
+  });
+}
+
+/* ================================================================
+   11. ZOOM & PAN
+   ================================================================ */
+function initPanZoom() {
+  let panning = false, startX, startY;
+
+  previewWrap.addEventListener('mousedown', e => {
+    if (e.target === compareDivider || compareDivider.contains(e.target)) return;
+    if (state.preview.mode === 'compare') return;
+    panning = true;
+    startX = e.clientX - state.preview.panX;
+    startY = e.clientY - state.preview.panY;
+    previewWrap.style.cursor = 'grabbing';
+  });
+  window.addEventListener('mousemove', e => {
+    if (!panning) return;
+    state.preview.panX = e.clientX - startX;
+    state.preview.panY = e.clientY - startY;
+    updateTransform();
+  });
+  window.addEventListener('mouseup', () => {
+    panning = false;
+    previewWrap.style.cursor = '';
+  });
+
+  previewWrap.addEventListener('wheel', e => {
+    e.preventDefault();
+    const delta = e.deltaY > 0 ? -0.15 : 0.15;
+    zoomBy(delta);
+  }, { passive: false });
+
+  previewWrap.addEventListener('dblclick', () => fitToView());
+}
+
+/* ================================================================
+   12. SETTINGS
+   ================================================================ */
+function updateSetting(key, value) {
+  const numKeys = ['colors','detail','smoothing','noiseRemoval','threshold','precision','maxSize'];
+  state.settings[key] = numKeys.includes(key) ? Number(value) : value;
+
+  // Update displayed values
+  const valEl = {
+    colors: 'colorsVal', detail: 'detailVal', smoothing: 'smoothingVal',
+    noiseRemoval: 'noiseVal', threshold: 'thresholdVal', precision: 'precisionVal', maxSize: 'maxSizeVal'
+  };
+  const suffix = {
+    colors: '', detail: '%', smoothing: '%', noiseRemoval: '%',
+    threshold: '', precision: '', maxSize: 'px'
+  };
+  if (valEl[key] && $(valEl[key])) {
+    $(valEl[key]).textContent = value + (suffix[key] || '');
+  }
+
+  // Auto-retrace (debounced)
+  if (state.imageData && !state.processing) {
+    debouncedTrace();
+  }
+}
+
+const debouncedTrace = debounce(doTrace, 400);
+
+function setMode(mode) {
+  state.mode = mode;
+  document.querySelectorAll('.mode-toggle-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.mode === mode);
+  });
+  // Show/hide threshold
+  $('thresholdGroup').classList.toggle('hidden', mode !== 'bw');
+  // Show/hide colors
+  $('colorsGroup').classList.toggle('hidden', mode === 'bw');
+
+  if (state.imageData) doTrace();
+}
+
+function applyPreset(name) {
+  if (name === 'custom') return;
+  const p = presets[name];
+  if (!p) return;
+
+  Object.assign(state.settings, p);
+  $('presetSelect').value = name;
+
+  // Update sliders
+  $('colorsSlider').value = p.colors;
+  $('detailSlider').value = p.detail;
+  $('smoothingSlider').value = p.smoothing;
+  $('noiseSlider').value = p.noiseRemoval;
+  $('thresholdSlider').value = p.threshold;
+  $('removeBg').checked = p.removeBackground;
+
+  // Update display
+  $('colorsVal').textContent = p.colors;
+  $('detailVal').textContent = p.detail + '%';
+  $('smoothingVal').textContent = p.smoothing + '%';
+  $('noiseVal').textContent = p.noiseRemoval + '%';
+  $('thresholdVal').textContent = p.threshold;
+
+  updateAllSliderFills();
+
+  if (name === 'sketch') setMode('bw');
+  else setMode('color');
+
+  if (state.imageData) doTrace();
+}
+
+/* ================================================================
+   13. EXPORT
+   ================================================================ */
+function exportSVG() {
+  if (!state.svgString) { showToast('No vector to export.', 'error'); return; }
+
+  try {
+    const blob = new Blob([state.svgString], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = (state.fileName || 'vector-artwork') + '.svg';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast('SVG exported successfully!', 'success');
+  } catch(err) {
+    showToast('SVG export failed: ' + err.message, 'error');
+  }
+}
+
+async function exportPDF() {
+  if (!state.svgElement) { showToast('No vector to export.', 'error'); return; }
+  if (typeof window.jspdf === 'undefined') {
+    showToast('PDF library not loaded. Check your connection.', 'error');
+    return;
+  }
+
+  try {
+    showLoading('Generating PDF…');
+
+    // Clone SVG for export (so we don't modify the preview)
+    const svgClone = state.svgElement.cloneNode(true);
+    svgClone.style.position = 'absolute';
+    svgClone.style.left = '-9999px';
+    svgClone.style.width = state.imageWidth + 'px';
+    svgClone.style.height = state.imageHeight + 'px';
+    document.body.appendChild(svgClone);
+
+    // Get dimensions
+    let width, height;
+    const vb = state.svgElement.getAttribute('viewBox');
+    if (vb) {
+      const parts = vb.split(/[\s,]+/).map(Number);
+      width = parts[2];
+      height = parts[3];
+    } else {
+      width = state.imageWidth;
+      height = state.imageHeight;
+    }
+
+    // Convert px to PDF points (72/96)
+    const ptW = width * 72 / 96;
+    const ptH = height * 72 / 96;
+
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF({
+      orientation: ptW > ptH ? 'landscape' : 'portrait',
+      unit: 'pt',
+      format: [ptW, ptH],
+      compress: true
+    });
+
+    // svg2pdf.js renders SVG paths as native PDF vector operations
+    if (typeof pdf.svg === 'function') {
+      await pdf.svg(svgClone, { x: 0, y: 0, width: ptW, height: ptH });
+    } else {
+      // Fallback: use html method if svg method not available
+      showToast('Using fallback PDF method…', 'info');
+      pdf.html(svgClone, { x: 0, y: 0, width: ptW, height: ptH });
+    }
+
+    svgClone.remove();
+
+    pdf.save((state.fileName || 'vector-artwork') + '.pdf');
+    hideLoading();
+    showToast('Vector PDF exported successfully!', 'success');
+
+  } catch(err) {
+    hideLoading();
+    console.error('PDF export error:', err);
+
+    // Fallback: try with original element
+    try {
+      showToast('Trying fallback PDF export…', 'info');
+      const { jsPDF } = window.jspdf;
+      let width, height;
+      const vb = state.svgElement.getAttribute('viewBox');
+      if (vb) {
+        const parts = vb.split(/[\s,]+/).map(Number);
+        width = parts[2]; height = parts[3];
+      } else {
+        width = state.imageWidth; height = state.imageHeight;
+      }
+      const ptW = width * 72 / 96;
+      const ptH = height * 72 / 96;
+      const pdf = new jsPDF({
+        orientation: ptW > ptH ? 'landscape' : 'portrait',
+        unit: 'pt',
+        format: [ptW, ptH],
+        compress: true
+      });
+      await pdf.svg(state.svgElement, { x: 0, y: 0, width: ptW, height: ptH });
+      pdf.save((state.fileName || 'vector-artwork') + '.pdf');
+      hideLoading();
+      showToast('PDF exported (fallback)!', 'success');
+    } catch(err2) {
+      hideLoading();
+      showToast('PDF export failed. Try SVG export instead.', 'error');
+    }
+  }
+}
+
+/* ================================================================
+   14. EXAMPLE IMAGES
+   ================================================================ */
+function loadExample(type) {
+  // Generate a simple example image on canvas
+  const canvas = document.createElement('canvas');
+  canvas.width = 600;
+  canvas.height = 600;
+  const ctx = canvas.getContext('2d');
+
+  if (type === 'logo') {
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 600, 600);
+    ctx.fillStyle = '#18181b';
+    ctx.beginPath(); ctx.arc(300, 300, 180, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(300, 300, 100, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#6366f1';
+    ctx.beginPath(); ctx.arc(300, 300, 50, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#18181b';
+    ctx.font = 'bold 48px Inter, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('LOGO', 300, 300);
+  } else if (type === 'icon') {
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 600, 600);
+    // Draw a simple icon
+    ctx.fillStyle = '#6366f1';
+    roundRect(ctx, 200, 150, 200, 200, 30); ctx.fill();
+    ctx.fillStyle = '#18181b';
+    ctx.beginPath(); ctx.arc(300, 220, 35, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(300, 260); ctx.lineTo(300, 320); ctx.stroke();
+    ctx.lineWidth = 12; ctx.strokeStyle = '#18181b'; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(260, 290); ctx.lineTo(340, 290); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(300, 320); ctx.lineTo(265, 360); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(300, 320); ctx.lineTo(335, 360); ctx.stroke();
+  } else if (type === 'art') {
+    const colors = ['#ef4444','#f97316','#eab308','#22c55e','#3b82f6','#8b5cf6','#ec4899','#06b6d4'];
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 600, 600);
+    for (let i = 0; i < 40; i++) {
+      ctx.fillStyle = colors[i % colors.length];
+      const x = Math.random() * 500 + 50;
+      const y = Math.random() * 500 + 50;
+      const r = Math.random() * 60 + 15;
+      ctx.beginPath();
+      if (i % 3 === 0) { ctx.arc(x, y, r, 0, Math.PI * 2); }
+      else if (i % 3 === 1) {
+        ctx.moveTo(x, y - r);
+        ctx.lineTo(x + r * 0.87, y + r * 0.5);
+        ctx.lineTo(x - r * 0.87, y + r * 0.5);
+        ctx.closePath();
+      } else {
+        roundRect(ctx, x - r, y - r, r * 2, r * 2, r * 0.3);
+      }
+      ctx.fill();
+    }
+  } else {
+    // Sketch: B&W drawing
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 600, 600);
+    ctx.strokeStyle = '#18181b';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    // Simple house sketch
+    ctx.strokeRect(180, 280, 240, 200);
+    ctx.beginPath(); ctx.moveTo(160, 280); ctx.lineTo(300, 140); ctx.lineTo(440, 280); ctx.stroke();
+    ctx.strokeRect(270, 380, 60, 100); // door
+    ctx.strokeRect(210, 310, 50, 50); // window
+    ctx.strokeRect(340, 310, 50, 50); // window
+    // Sun
+    ctx.beginPath(); ctx.arc(500, 100, 40, 0, Math.PI * 2); ctx.stroke();
+    for (let a = 0; a < 8; a++) {
+      const angle = (a / 8) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(500 + Math.cos(angle) * 55, 100 + Math.sin(angle) * 55);
+      ctx.lineTo(500 + Math.cos(angle) * 75, 100 + Math.sin(angle) * 75);
+      ctx.stroke();
+    }
+  }
+
+  canvas.toBlob(blob => {
+    if (blob) {
+      const file = new File([blob], `example-${type}.png`, { type: 'image/png' });
+      processFile(file);
+    }
+  }, 'image/png');
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+/* ================================================================
+   15. APP RESET
+   ================================================================ */
+function resetApp() {
+  state.file = null;
+  state.imageData = null;
+  state.svgString = '';
+  state.svgElement = null;
+  previewVector.innerHTML = '';
+  originalImg.src = '';
+
+  uploadState.classList.remove('hidden');
+  workspace.classList.add('hidden');
+  headerFile.classList.add('hidden');
+  $('btnNewImage').classList.add('hidden');
+}
+
+/* ================================================================
+   16. KEYBOARD SHORTCUTS
+   ================================================================ */
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (e.key === '+' || e.key === '=') { e.preventDefault(); zoomBy(0.25); }
+  if (e.key === '-') { e.preventDefault(); zoomBy(-0.25); }
+  if (e.key === '0') { e.preventDefault(); fitToView(); }
+  if (e.key === 'v') setView('vector');
+  if (e.key === 'o') setView('original');
+  if (e.key === 'c') setView('compare');
+});
+
+/* ================================================================
+   17. INITIALIZATION
+   ================================================================ */
+function init() {
+  // Check libraries
+  if (typeof ImageTracer === 'undefined') {
+    showToast('ImageTracer.js failed to load. Check internet connection.', 'error');
+  }
+  if (typeof window.jspdf === 'undefined') {
+    console.warn('jsPDF not loaded. PDF export may not work.');
+  }
+
+  // Init components
+  initCompare();
+  initPanZoom();
+  updateAllSliderFills();
+
+  // Set initial compare position
+  previewWrap.style.setProperty('--compare-pos', '50%');
+  compareDivider.style.left = '50%';
+
+  console.log('VectorTrace initialized.');
+}
+
+init();
+</script>
+
+</body>
+</html>
+```

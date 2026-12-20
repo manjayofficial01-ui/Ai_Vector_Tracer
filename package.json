@@ -1,0 +1,71 @@
+{
+  "name": "ai-vector-tracer",
+  "productName": "AI Vector Tracer",
+  "version": "2.0.0",
+  "description": "Turn logos, icons, drawings and scans into clean, editable SVG. Runs fully on-device with optional AI assist.",
+  "author": {
+    "name": "Manjay Dongol (ViboCoder)",
+    "email": "manjayofficial01@users.noreply.github.com"
+  },
+  "license": "MIT",
+  "private": true,
+  "homepage": "https://github.com/manjayofficial01-ui/Ai_Vector_Tracer",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/manjayofficial01-ui/Ai_Vector_Tracer.git"
+  },
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win",
+    "dist:dir": "electron-builder --win --dir",
+    "test": "node tests/trace-core.test.cjs && node tests/ai-client.test.cjs",
+    "mcp": "node mcp-server/server.js"
+  },
+  "devDependencies": {
+    "electron": "39.2.6",
+    "electron-builder": "26.0.12"
+  },
+  "build": {
+    "appId": "com.vibocoder.aivectortracer",
+    "productName": "AI Vector Tracer",
+    "copyright": "Copyright © 2026 Manjay Dongol (ViboCoder)",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "index.html",
+      "styles.css",
+      "app.js",
+      "ai-client.js",
+      "trace-core.js",
+      "trace-worker.js",
+      "electron/**/*",
+      "vendor/**/*",
+      "!**/*.map",
+      "!docs/**/*",
+      "!mcp-server/**/*",
+      "!tests/**/*",
+      "!anna-app/**/*"
+    ],
+    "win": {
+      "target": [
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "AI-Vector-Tracer-${version}-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "AI Vector Tracer"
+    },
+    "portable": {
+      "artifactName": "AI-Vector-Tracer-${version}-portable.${ext}"
+    }
+  }
+}

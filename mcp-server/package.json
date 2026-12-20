@@ -1,0 +1,26 @@
+{
+  "name": "ai-vector-tracer-mcp",
+  "version": "2.0.0",
+  "description": "MCP server exposing AI Vector Tracer raster-to-SVG tracing as tools",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test.cjs"
+  },
+  "keywords": [],
+  "author": "Manjay Dongol (ViboCoder)",
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "jpeg-js": "^0.4.4",
+    "pngjs": "^7.0.0"
+  },
+  "type": "module",
+  "bin": {
+    "ai-vector-tracer-mcp": "server.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/manjayofficial01-ui/Ai_Vector_Tracer.git"
+  }
+}
