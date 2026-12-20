@@ -1581,14 +1581,25 @@
 
   function loadAiConfig() {
     let saved = null;
-    try { saved = JSON.parse(localStorage.getItem(AI_STORE_KEY) || 'null'); } catch (err) { saved = null; }
+    // Anna host: APS is the source of truth. The adapter preloads the snapshot
+    // before this renderer initializes; desktop/web keep their local behavior.
+    if (window.AVTR_ANNA && window.AVTR_ANNA_AI_CONFIG) {
+      try { saved = JSON.parse(JSON.stringify(window.AVTR_ANNA_AI_CONFIG)); } catch (err) { saved = window.AVTR_ANNA_AI_CONFIG; }
+    } else {
+      try { saved = JSON.parse(localStorage.getItem(AI_STORE_KEY) || 'null'); } catch (err) { saved = null; }
+    }
     if (!saved || typeof saved !== 'object') return defaultAiConfig();
     if (AI_CLIENT) return AI_CLIENT.normalizeConfig(Object.assign(defaultAiConfig(), saved));
     return defaultAiConfig();
   }
 
   function saveAiConfig() {
-    try { localStorage.setItem(AI_STORE_KEY, JSON.stringify(state.ai.config)); } catch (err) { /* storage can be blocked */ }
+    const cfg = state.ai.config;
+    if (window.AVTR_ANNA && window.AVTR_ANNA_AI_STORAGE) {
+      window.AVTR_ANNA_AI_STORAGE.set(cfg);
+      return;
+    }
+    try { localStorage.setItem(AI_STORE_KEY, JSON.stringify(cfg)); } catch (err) { /* storage can be blocked */ }
   }
 
   function providerDef(id) {
@@ -2321,7 +2332,11 @@
   }
 
   /* ---------- Init ---------- */
-  function init() {
+  async function init() {
+    // In Anna the host adapter hydrates APS state before the renderer starts.
+    if (window.AVTR_ANNA_READY) {
+      try { await window.AVTR_ANNA_READY; } catch (err) { /* keep renderer usable */ }
+    }
     drawSampleThumbs();
     state.ai.config = loadAiConfig();
     populateAiProviders();

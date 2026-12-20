@@ -36,6 +36,18 @@ for (const rel of FILES) {
   total += data.length;
 }
 
+// Store/view icons live outside the bundle in source, but must be uploaded
+// with it. Keep the copy deterministic so rebuilds never drop them.
+const ICONS = [
+  ['anna-app/ai-vector-tracer/icon.svg', 'icon.svg'],
+  ['anna-app/ai-vector-tracer/icon.png', 'icon.png']
+];
+for (const [rel, dest] of ICONS) {
+  const data = fs.readFileSync(path.join(ROOT, rel));
+  fs.writeFileSync(path.join(OUT, dest), data);
+  total += data.length;
+}
+
 // Gated adapter: only activates inside the Anna host. Desktop/web are untouched.
 const shim = `/* AI Vector Tracer — Anna host adapter (gated). */
 import { AnnaAppRuntime } from "/static/anna-apps/_sdk/latest/index.js";
@@ -66,6 +78,31 @@ async function main() {
     return;
   }
   window.AVTR_ANNA_RT = rt;
+
+  // APS is the source of truth for AI connection settings too. The renderer
+  // waits for this snapshot before it reads any persisted config.
+  try {
+    const savedAi = await rt.storage.get({ key: "ai/v1", scope: "app" });
+    window.AVTR_ANNA_AI_CONFIG = savedAi && savedAi.value && typeof savedAi.value === "object" ? savedAi.value : null;
+  } catch (e) {
+    window.AVTR_ANNA_AI_CONFIG = null;
+  }
+  let aiTimer = 0;
+  window.AVTR_ANNA_AI_STORAGE = {
+    set(cfg) {
+      window.AVTR_ANNA_AI_CONFIG = cfg;
+      clearTimeout(aiTimer);
+      note("Anna · saving…");
+      aiTimer = setTimeout(async () => {
+        try {
+          await rt.storage.set({ key: "ai/v1", value: cfg, scope: "app" });
+          note("Anna · saved to your account");
+        } catch (e) {
+          note("Anna · this session only (not saved)");
+        }
+      }, 500);
+    }
+  };
 
   try { await rt.window.set_title({ title: "AI Vector Tracer" }); } catch (e) {}
 
@@ -133,7 +170,7 @@ async function main() {
   } catch (e) {}
 }
 
-main();
+window.AVTR_ANNA_READY = main();
 `;
 fs.writeFileSync(path.join(OUT, 'anna-shim.js'), shim, 'utf8');
 

@@ -8,5 +8,6 @@ Thumbs.db
 *.local
 .perch/
 .workbuddy-ai/
+**/.anna/dev-app.json
 
 .vercel
