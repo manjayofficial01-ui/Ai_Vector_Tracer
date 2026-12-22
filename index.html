@@ -279,8 +279,8 @@
       <div class="peek-badge" id="peekBadge" hidden>Viewing Original · release Space</div>
       <div class="eyedropper-banner" id="eyedropperBanner" hidden>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z"/></svg>
-        <span>Click the background color on the image to remove</span>
-        <button class="tool-text" id="cancelEyedropperBtn" type="button">Cancel</button>
+        <span id="eyedropperBannerText">Click the background color on the image to remove</span>
+        <button class="tool-text" id="cancelEyedropperBtn" type="button">Done</button>
       </div>
 
       <!-- Floating bottom-left canvas tools -->
@@ -293,6 +293,10 @@
           <button class="tool-btn" id="toolErase" type="button" aria-pressed="false" title="Erase: brush out unwanted regions before tracing (E)">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 21-4.3-4.3a1 1 0 0 1 0-1.4l10-10a1 1 0 0 1 1.4 0l5.6 5.6a1 1 0 0 1 0 1.4L13 19"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>
             <span>Erase</span>
+          </button>
+          <button class="tool-btn" id="toolWand" type="button" aria-pressed="false" title="Pocket wand: click any remaining enclosed background area to remove it (P)">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4V2"/><path d="M15 16v-2"/><path d="M8 9h2"/><path d="M20 9h2"/><path d="M17.8 11.8 19 13"/><path d="M15 9h0"/><path d="M17.8 6.2 19 5"/><path d="m3 21 9-9"/><path d="M12.2 6.2 11 5"/></svg>
+            <span>Pocket</span>
           </button>
         </div>
         <div class="tool-extra" id="eraserOptions" hidden>
@@ -517,6 +521,17 @@
               <span>Pick</span>
             </button>
             <button class="link-btn hidden" id="bgAutoBtn" type="button">Auto</button>
+          </div>
+          <div class="bg-pocket-row" id="bgPocketRow">
+            <button class="btn-mini bg-wand-cta" id="bgWandBtn" type="button" aria-pressed="false" title="Click any remaining enclosed background pocket on the image to remove it (P)">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4V2"/><path d="M15 16v-2"/><path d="M8 9h2"/><path d="M20 9h2"/><path d="M17.8 11.8 19 13"/><path d="M17.8 6.2 19 5"/><path d="m3 21 9-9"/><path d="M12.2 6.2 11 5"/></svg>
+              <span>Remove pocket</span>
+            </button>
+            <span class="hint bg-pocket-hint">Click trapped background areas</span>
+          </div>
+          <div class="bg-source-row hidden" id="bgSeedsRow">
+            <span class="hint" id="bgSeedsText">0 pockets removed</span>
+            <button class="link-btn" id="bgSeedsClearBtn" type="button">Clear pockets</button>
           </div>
 
           <div class="field hidden" id="toleranceField">

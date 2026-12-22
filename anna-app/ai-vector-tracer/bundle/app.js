@@ -91,11 +91,13 @@
     overlayVal: $('overlayVal'),
     peekBadge: $('peekBadge'),
     eyedropperBanner: $('eyedropperBanner'),
+    eyedropperBannerText: $('eyedropperBannerText'),
     cancelEyedropperBtn: $('cancelEyedropperBtn'),
     // Tools & quick bar
     canvasTools: $('canvasTools'),
     toolHand: $('toolHand'),
     toolErase: $('toolErase'),
+    toolWand: $('toolWand'),
     eraserOptions: $('eraserOptions'),
     brushSlider: $('brushSlider'),
     brushVal: $('brushVal'),
@@ -159,7 +161,11 @@
     bgSwatchDot: $('bgSwatchDot'),
     bgSwatchLabel: $('bgSwatchLabel'),
     bgEyedropperBtn: $('bgEyedropperBtn'),
+    bgWandBtn: $('bgWandBtn'),
     bgAutoBtn: $('bgAutoBtn'),
+    bgSeedsRow: $('bgSeedsRow'),
+    bgSeedsText: $('bgSeedsText'),
+    bgSeedsClearBtn: $('bgSeedsClearBtn'),
     toleranceField: $('toleranceField'),
     toleranceSlider: $('toleranceSlider'),
     toleranceVal: $('toleranceVal'),
@@ -280,9 +286,11 @@
     highlightLayer: null,
     soloLayer: null,
     strokes: [],
+    bgSeeds: [],
     liveStroke: null,
     erasing: false,
     pickingBg: false,
+    wandingBg: false,
     brush: 24,
     view: 'vector',
     renderMode: 'fill',
@@ -365,6 +373,7 @@
       settings: Object.assign({}, state.settings),
       paletteOverride: state.paletteOverride ? state.paletteOverride.slice() : null,
       strokes: state.strokes.map((s) => ({ r: s.r, pts: s.pts.slice() })),
+      bgSeeds: state.bgSeeds.map((s) => ({ x: s.x, y: s.y })),
       hiddenLayers: Array.from(state.hiddenLayers),
       colorOverrides: Object.assign({}, state.colorOverrides)
     };
@@ -395,6 +404,7 @@
     Object.assign(state.settings, entry.settings);
     state.paletteOverride = entry.paletteOverride ? entry.paletteOverride.slice() : null;
     state.strokes = entry.strokes.map((s) => ({ r: s.r, pts: s.pts.slice() }));
+    state.bgSeeds = (entry.bgSeeds || []).map((s) => ({ x: s.x, y: s.y }));
     state.hiddenLayers = new Set(entry.hiddenLayers || []);
     state.colorOverrides = Object.assign({}, entry.colorOverrides || {});
     state.soloLayer = null;
@@ -418,6 +428,7 @@
     const target = state.history[state.historyIdx];
     const needsRetrace = JSON.stringify(prev.settings) !== JSON.stringify(target.settings)
       || JSON.stringify(prev.strokes) !== JSON.stringify(target.strokes)
+      || JSON.stringify(prev.bgSeeds) !== JSON.stringify(target.bgSeeds)
       || JSON.stringify(prev.paletteOverride) !== JSON.stringify(target.paletteOverride);
     restoreHistoryEntry(target, needsRetrace);
     showToast('Undid last change.', 'info', 1800);
@@ -430,6 +441,7 @@
     const target = state.history[state.historyIdx];
     const needsRetrace = JSON.stringify(prev.settings) !== JSON.stringify(target.settings)
       || JSON.stringify(prev.strokes) !== JSON.stringify(target.strokes)
+      || JSON.stringify(prev.bgSeeds) !== JSON.stringify(target.bgSeeds)
       || JSON.stringify(prev.paletteOverride) !== JSON.stringify(target.paletteOverride);
     restoreHistoryEntry(target, needsRetrace);
     showToast('Redid change.', 'info', 1800);
@@ -869,6 +881,9 @@
     const hasAdv = s.speckle > 0 || s.curve > 0;
     els.advSummaryNote.textContent = hasAdv ? 'Custom' : 'Auto';
     refreshBgSwatch();
+    const seedN = state.bgSeeds.length;
+    els.bgSeedsRow.classList.toggle('hidden', seedN === 0);
+    els.bgSeedsText.textContent = seedN + (seedN === 1 ? ' pocket removed' : ' pockets removed');
     syncPresetCards();
     [els.colorsSlider, els.thresholdSlider, els.toleranceSlider, els.brushSlider, els.speckleSlider, els.curveSlider, els.overlaySlider].forEach(updateRangeFill);
   }
@@ -945,7 +960,7 @@
     viewTabs.forEach((tab) => { tab.disabled = !!empty; });
     renderBtns.forEach((btn) => { btn.disabled = !!empty; });
     backdropDots.forEach((dot) => { dot.disabled = !!empty; });
-    [els.zoomOut, els.zoomIn, els.zoomLevel, els.zoomFit, els.toolHand, els.toolErase, els.brushSlider].forEach((n) => {
+    [els.zoomOut, els.zoomIn, els.zoomLevel, els.zoomFit, els.toolHand, els.toolErase, els.toolWand, els.brushSlider, els.bgWandBtn].forEach((n) => {
       if (n) n.disabled = !!empty;
     });
     if (empty) {
@@ -1012,6 +1027,7 @@
     if (!VIEWS.includes(view)) return;
     if (state.erasing && view !== 'vector') setErasing(false);
     if (state.pickingBg && (view === 'side')) setPickingBg(false);
+    if (state.wandingBg && (view === 'side')) setWandingBg(false);
     state.view = view;
     els.previewWrap.dataset.view = view;
     els.overlayBar.hidden = view !== 'overlay' || !state.source;
@@ -1113,18 +1129,48 @@
     refreshCursor();
   }
 
-  /* ---------- Background Eyedropper ---------- */
+  /* ---------- Background Eyedropper & Pocket Wand ---------- */
   function setPickingBg(on) {
     if (on && !state.source) return;
     state.pickingBg = !!on;
     if (on) {
+      state.wandingBg = false;
       if (state.erasing) setErasing(false);
       if (state.view === 'side') setView('original');
     }
-    els.eyedropperBanner.hidden = !state.pickingBg;
+    syncBgToolUI();
+  }
+
+  function setWandingBg(on) {
+    if (on && !state.source) return;
+    state.wandingBg = !!on;
+    if (on) {
+      state.pickingBg = false;
+      if (state.erasing) setErasing(false);
+      if (state.view === 'side') setView('vector');
+    }
+    syncBgToolUI();
+  }
+
+  function syncBgToolUI() {
+    const any = state.pickingBg || state.wandingBg;
     els.bgEyedropperBtn.classList.toggle('is-active', state.pickingBg);
     els.bgEyedropperBtn.setAttribute('aria-pressed', String(state.pickingBg));
-    els.previewWrap.classList.toggle('is-eyedropper', state.pickingBg);
+    els.bgWandBtn.classList.toggle('is-active', state.wandingBg);
+    els.bgWandBtn.setAttribute('aria-pressed', String(state.wandingBg));
+    if (els.toolWand) {
+      els.toolWand.classList.toggle('is-active', state.wandingBg);
+      els.toolWand.setAttribute('aria-pressed', String(state.wandingBg));
+    }
+    els.toolHand.classList.toggle('is-active', !state.erasing && !state.wandingBg);
+    els.toolHand.setAttribute('aria-pressed', String(!state.erasing && !state.wandingBg));
+    if (state.wandingBg) {
+      els.eyedropperBannerText.textContent = 'Click any remaining background pocket to remove it · Done when finished';
+    } else if (state.pickingBg) {
+      els.eyedropperBannerText.textContent = 'Click the background color on the image to remove';
+    }
+    els.eyedropperBanner.hidden = !any;
+    els.previewWrap.classList.toggle('is-eyedropper', any);
   }
 
   function sampleColorAtStagePoint(normX, normY) {
@@ -1208,8 +1254,8 @@
     els.eraseBadgeText.textContent = count + (count === 1 ? ' mask stroke' : ' mask strokes');
   }
   function syncEraseToolUI() {
-    els.toolHand.classList.toggle('is-active', !state.erasing);
-    els.toolHand.setAttribute('aria-pressed', String(!state.erasing));
+    els.toolHand.classList.toggle('is-active', !state.erasing && !state.wandingBg);
+    els.toolHand.setAttribute('aria-pressed', String(!state.erasing && !state.wandingBg));
     els.toolErase.classList.toggle('is-active', state.erasing);
     els.toolErase.setAttribute('aria-pressed', String(state.erasing));
     els.eraserOptions.hidden = !state.erasing;
@@ -1227,7 +1273,7 @@
   function setErasing(on) {
     if (on) {
       if (!state.source) return;
-      if (state.pickingBg) setPickingBg(false);
+      if (state.pickingBg || state.wandingBg) { state.pickingBg = false; state.wandingBg = false; syncBgToolUI(); }
       if (state.view !== 'vector') setView('vector');
       if (state.erasing) return;
     } else if (!state.erasing) {
@@ -1336,6 +1382,15 @@
     if (state.gesture) return;
     if (e.target.closest && e.target.closest('.compare-divider')) return;
     e.preventDefault();
+
+    if (state.wandingBg) {
+      const p = stagePoint(e);
+      state.bgSeeds.push({ x: round4(p.x), y: round4(p.y) });
+      refreshSettingUI();
+      requestTrace();
+      showToast('Removing clicked pocket…', 'info', 1400);
+      return;
+    }
 
     if (state.pickingBg) {
       const p = stagePoint(e);
@@ -1550,6 +1605,7 @@
       removeBg: !!s.removeBg,
       bgTolerance: s.bgTolerance,
       bgColor: s.bgColor || null,
+      bgSeeds: state.bgSeeds.map((sd) => ({ x: sd.x, y: sd.y })),
       palette: state.paletteOverride ? state.paletteOverride.slice() : null,
       strokes: state.strokes.map((st) => ({ r: st.r, pts: st.pts.slice() }))
     };
@@ -1978,7 +2034,7 @@
     setPaletteOverride(null);
     state.result = null; state.svgElement = null; state.svgBytes = 0; state.lastMetrics = null;
     state.hiddenLayers.clear(); state.colorOverrides = {}; state.soloLayer = null; state.highlightLayer = null;
-    state.strokes = []; state.liveStroke = null; state.erasing = false; state.pickingBg = false;
+    state.strokes = []; state.bgSeeds = []; state.liveStroke = null; state.erasing = false; state.pickingBg = false; state.wandingBg = false;
     state.snapshot = null; state.viewingSnapshot = false;
     state.history = []; state.historyIdx = -1;
     state.settings.bgColor = null;
@@ -2018,12 +2074,13 @@
     stopCurrentWork();
     closeReviewModal();
     setPickingBg(false);
+    setWandingBg(false);
     state.erasing = false; state.liveStroke = null;
     if (state.releaseSource) { try { state.releaseSource(); } catch (e) {} state.releaseSource = null; }
     if (state.originalUrl) { URL.revokeObjectURL(state.originalUrl); state.originalUrl = ''; }
     state.source = null; state.file = null; state.fileName = 'vector-artwork';
     state.imageW = 0; state.imageH = 0; state.result = null; state.svgElement = null;
-    state.svgBytes = 0; state.lastMetrics = null; state.strokes = [];
+    state.svgBytes = 0; state.lastMetrics = null; state.strokes = []; state.bgSeeds = [];
     state.hiddenLayers.clear(); state.colorOverrides = {}; state.soloLayer = null;
     state.history = []; state.historyIdx = -1;
     els.originalImg.removeAttribute('src'); els.sbsOriginalImg.removeAttribute('src');
@@ -2404,7 +2461,11 @@
       updateRangeFill(els.toleranceSlider); markCustom(); scheduleTrace(200);
     });
     els.bgEyedropperBtn.addEventListener('click', () => setPickingBg(!state.pickingBg));
-    els.cancelEyedropperBtn.addEventListener('click', () => setPickingBg(false));
+    els.bgWandBtn.addEventListener('click', () => setWandingBg(!state.wandingBg));
+    els.cancelEyedropperBtn.addEventListener('click', () => { setPickingBg(false); setWandingBg(false); });
+    els.bgSeedsClearBtn.addEventListener('click', () => {
+      state.bgSeeds = []; refreshSettingUI(); requestTrace(); showToast('Cleared removed pockets.', 'info', 1800);
+    });
     els.bgAutoBtn.addEventListener('click', () => {
       state.settings.bgColor = null; refreshBgSwatch(); requestTrace(); showToast('Using auto border color.', 'info', 1800);
     });
@@ -2510,8 +2571,9 @@
     }, { passive: false });
 
     // Tools / History / Snapshot
-    els.toolHand.addEventListener('click', () => setErasing(false));
+    els.toolHand.addEventListener('click', () => { setErasing(false); setWandingBg(false); setPickingBg(false); });
     els.toolErase.addEventListener('click', () => setErasing(true));
+    if (els.toolWand) els.toolWand.addEventListener('click', () => setWandingBg(!state.wandingBg));
     els.brushSlider.addEventListener('input', () => setBrush(els.brushSlider.value));
     els.undoEraseBtn.addEventListener('click', undoErase);
     els.clearEraseBtn.addEventListener('click', clearErase);
@@ -2528,7 +2590,7 @@
     els.stage.addEventListener('pointerup', onStagePointerUp);
     els.stage.addEventListener('pointercancel', onStagePointerCancel);
     els.stage.addEventListener('dblclick', (e) => {
-      if (state.erasing || state.pickingBg) return;
+      if (state.erasing || state.pickingBg || state.wandingBg) return;
       if (e.target.closest && e.target.closest('.compare-divider')) return;
       fitView();
     });
@@ -2603,7 +2665,7 @@
       const tag = t && t.tagName ? t.tagName.toLowerCase() : '';
       if (e.key === 'Escape') {
         if (state.reviewOpen) { e.preventDefault(); closeReviewModal(); return; }
-        if (state.pickingBg) { e.preventDefault(); setPickingBg(false); return; }
+        if (state.pickingBg || state.wandingBg) { e.preventDefault(); setPickingBg(false); setWandingBg(false); return; }
         if (state.erasing) { e.preventDefault(); setErasing(false); return; }
       }
       if (tag === 'input' || tag === 'select' || tag === 'textarea' || (t && t.isContentEditable)) return;
@@ -2632,8 +2694,9 @@
         case 's': setView('side'); break;
         case 'x': setView('overlay'); break;
         case 'w': setRenderMode(state.renderMode === 'outline' ? 'fill' : 'outline'); break;
-        case 'h': setErasing(false); break;
+        case 'h': setErasing(false); setWandingBg(false); setPickingBg(false); break;
         case 'e': setErasing(true); break;
+        case 'p': setWandingBg(!state.wandingBg); break;
         case '+': case '=': e.preventDefault(); zoomBy(1.2); break;
         case '-': case '_': e.preventDefault(); zoomBy(1 / 1.2); break;
         case '0': e.preventDefault(); fitView(); break;

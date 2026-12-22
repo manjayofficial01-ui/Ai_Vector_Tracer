@@ -1289,7 +1289,11 @@ code { font-family: var(--font-mono); font-size: 0.92em; }
 .switch-control input:focus-visible + .switch-track { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* Background source row */
-.bg-source-row { display: flex; align-items: center; gap: 6px; }
+.bg-source-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.bg-pocket-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.bg-wand-cta { flex: none; }
+.bg-pocket-hint { font-size: 11px; color: var(--muted); }
+#toolWand.is-active { background: var(--accent-soft); color: var(--accent-ink); box-shadow: 0 0 0 1px var(--accent-line-strong); }
 .bg-swatch-chip {
   flex: 1;
   min-width: 0;

@@ -384,6 +384,62 @@
     return removed;
   }
 
+  function removeSeededRegions(data, w, h, tolerance, seeds) {
+    if (!seeds || !seeds.length) return 0;
+    var total = w * h;
+    var tol = Math.max(0, Math.min(255, Number(tolerance) || 0));
+    var tol2 = tol * tol;
+    var mask = new Uint8Array(total);
+    var queue = new Int32Array(total);
+    var removed = 0;
+
+    for (var s = 0; s < seeds.length; s++) {
+      var seed = seeds[s];
+      var sx = Math.max(0, Math.min(w - 1, Math.round((Number(seed.x) || 0) * (w - 1))));
+      var sy = Math.max(0, Math.min(h - 1, Math.round((Number(seed.y) || 0) * (h - 1))));
+      var start = sy * w + sx;
+      var si = start * 4;
+      if (data[si + 3] < 128) continue;
+      var sr = data[si], sg = data[si + 1], sb = data[si + 2];
+
+      var head = 0, tail = 0;
+      mask[start] = 1;
+      queue[tail++] = start;
+
+      while (head < tail) {
+        var p = queue[head++];
+        var px = p % w;
+        var py = (p - px) / w;
+        var nbs = [
+          px > 0 ? p - 1 : -1,
+          px < w - 1 ? p + 1 : -1,
+          py > 0 ? p - w : -1,
+          py < h - 1 ? p + w : -1
+        ];
+        for (var k = 0; k < 4; k++) {
+          var nb = nbs[k];
+          if (nb < 0 || mask[nb]) continue;
+          var ni = nb * 4;
+          if (data[ni + 3] < 128) continue;
+          var dr = data[ni] - sr, dg = data[ni + 1] - sg, db = data[ni + 2] - sb;
+          if (dr * dr + dg * dg + db * db <= tol2) {
+            mask[nb] = 1;
+            queue[tail++] = nb;
+          }
+        }
+      }
+    }
+
+    for (var idx = 0; idx < total; idx++) {
+      if (mask[idx]) {
+        var di = idx * 4;
+        data[di] = 0; data[di + 1] = 0; data[di + 2] = 0; data[di + 3] = 0;
+        removed++;
+      }
+    }
+    return removed;
+  }
+
   /* ---------------------------------------------------------------
    * Smoothness: geometric smoothing of traced contour points.
    * ImageTracer hands back closed loops of densely spaced points on
@@ -1013,6 +1069,9 @@
       var targetBg = parsedBg.length ? parsedBg[0] : null;
       bgRemovedPixels = removeEdgeBackground(data, w, h, payload.bgTolerance, targetBg);
     }
+    if (payload.bgSeeds && payload.bgSeeds.length) {
+      bgRemovedPixels += removeSeededRegions(data, w, h, payload.bgTolerance, payload.bgSeeds);
+    }
 
     var opaque = countOpaque(data, w, h);
     if (!opaque) {
@@ -1227,6 +1286,7 @@
       normalizeAlpha: normalizeAlpha,
       eraseStrokes: eraseStrokes,
       removeEdgeBackground: removeEdgeBackground,
+      removeSeededRegions: removeSeededRegions,
       dominantBorderColor: dominantBorderColor,
       buildColorRanks: buildColorRanks,
       assignRanksToPalette: assignRanksToPalette,

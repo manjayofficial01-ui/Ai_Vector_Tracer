@@ -364,4 +364,29 @@ test('v2.1 svgUtils: transformSvg and measureSvg handle layers, recolor, precisi
   assert.ok(outline.includes('opacity="0.18"'), 'non-highlighted layer dims');
 });
 
+test('v2.1 removeSeededRegions: removes enclosed background pocket left after auto edge removal', () => {
+  const w = 160, h = 160;
+  // Outer cream backdrop + dark ring + trapped beige pocket + orange subject
+  const data = makeCanvas(w, h, (ctx) => {
+    ctx.fillStyle = '#f4f2ee'; ctx.fillRect(0, 0, w, h); // outer bg
+    ctx.fillStyle = '#0d2622'; ctx.fillRect(25, 25, 110, 110); // dark leaves/ring
+    ctx.fillStyle = '#e0d3c2'; ctx.fillRect(45, 45, 70, 70); // trapped pocket
+    ctx.fillStyle = '#e45c26'; ctx.fillRect(65, 65, 30, 30); // orange subject
+  });
+  const autoOnly = TraceCore.trace(basePayload(new Uint8ClampedArray(data), w, h, {
+    colors: 6, removeBg: true, bgTolerance: 35
+  }), ImageTracer);
+  // Trapped beige pocket stays after edge-connected removal
+  assert.ok(autoOnly.palette.includes('#e0d3c2'), 'trapped pocket remains after auto removeBg');
+
+  // Clicking inside the trapped pocket (0.35, 0.35) removes it while keeping dark ring and orange subject
+  const withWand = TraceCore.trace(basePayload(new Uint8ClampedArray(data), w, h, {
+    colors: 6, removeBg: true, bgTolerance: 35, bgSeeds: [{ x: 0.35, y: 0.35 }]
+  }), ImageTracer);
+  assert.ok(!withWand.palette.includes('#e0d3c2'), 'clicked pocket should be removed');
+  assert.ok(withWand.palette.includes('#0d2622'), 'subject ring stays');
+  assert.ok(withWand.palette.includes('#e45c26'), 'orange subject stays');
+  assert.ok(withWand.bgRemovedPixels > autoOnly.bgRemovedPixels, 'more background pixels removed');
+});
+
 console.log(`\n${passed} checks passed.`);
