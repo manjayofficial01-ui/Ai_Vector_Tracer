@@ -1542,7 +1542,7 @@
       }
       return new Promise((resolve, reject) => {
         let worker;
-        try { worker = new Worker('trace-worker.js'); }
+        try { worker = new Worker('trace-worker.js?v=2.1.1'); }
         catch (err) {
           this.workerBroken = true;
           setTimeout(() => { try { resolve(runOnMainThread(payload)); } catch (e) { reject(e); } }, 16);
