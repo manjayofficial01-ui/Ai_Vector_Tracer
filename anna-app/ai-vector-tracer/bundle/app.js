@@ -163,6 +163,7 @@
     bgEyedropperBtn: $('bgEyedropperBtn'),
     bgWandBtn: $('bgWandBtn'),
     bgAutoBtn: $('bgAutoBtn'),
+    bgPocketRow: $('bgPocketRow'),
     bgSeedsRow: $('bgSeedsRow'),
     bgSeedsText: $('bgSeedsText'),
     bgSeedsClearBtn: $('bgSeedsClearBtn'),
@@ -291,6 +292,7 @@
     erasing: false,
     pickingBg: false,
     wandingBg: false,
+    bgRowRevealed: false,
     brush: 24,
     view: 'vector',
     renderMode: 'fill',
@@ -853,6 +855,15 @@
     els.bgSwatchDot.style.background = displayHex;
     els.bgSwatchLabel.textContent = customHex ? customHex.toUpperCase() + ' (picked)' : (detected ? detected.toUpperCase() + ' (auto)' : 'Auto border');
     els.bgAutoBtn.classList.toggle('hidden', !customHex);
+  }
+
+  // The pocket-wand row sits deep in the scrollable Trace panel; on shorter
+  // windows it lands below the fold where the non-scrolling footer eats the
+  // clicks (the button looks dead). Bring it into view when it becomes relevant.
+  function revealBgPocketRow() {
+    const row = els.bgPocketRow;
+    if (!row || typeof row.scrollIntoView !== 'function') return;
+    try { row.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (err) {}
   }
 
   function refreshSettingUI() {
@@ -1531,7 +1542,7 @@
       }
       return new Promise((resolve, reject) => {
         let worker;
-        try { worker = new Worker('trace-worker.js'); }
+        try { worker = new Worker('trace-worker.js?v=2.1.1'); }
         catch (err) {
           this.workerBroken = true;
           setTimeout(() => { try { resolve(runOnMainThread(payload)); } catch (e) { reject(e); } }, 16);
@@ -1667,6 +1678,13 @@
 
     refreshRenderedVector();
     renderLayersList();
+
+    // First trace with background removal on (e.g. via a preset): make sure the
+    // pocket wand is actually reachable in the settings panel.
+    if (state.settings.removeBg && !state.bgRowRevealed) {
+      state.bgRowRevealed = true;
+      revealBgPocketRow();
+    }
 
     const nextMetrics = {
       bytes: state.svgBytes,
@@ -2088,7 +2106,7 @@
     if (state.originalUrl) { URL.revokeObjectURL(state.originalUrl); state.originalUrl = ''; }
     state.source = null; state.file = null; state.fileName = 'vector-artwork';
     state.imageW = 0; state.imageH = 0; state.result = null; state.svgElement = null;
-    state.svgBytes = 0; state.lastMetrics = null; state.strokes = []; state.bgSeeds = [];
+    state.svgBytes = 0; state.lastMetrics = null; state.strokes = []; state.bgSeeds = []; state.bgRowRevealed = false;
     state.hiddenLayers.clear(); state.colorOverrides = {}; state.soloLayer = null;
     state.history = []; state.historyIdx = -1;
     els.originalImg.removeAttribute('src'); els.sbsOriginalImg.removeAttribute('src');
@@ -2463,6 +2481,7 @@
     }));
     els.removeBg.addEventListener('change', () => {
       state.settings.removeBg = els.removeBg.checked; markCustom(); refreshSettingUI(); requestTrace();
+      if (els.removeBg.checked) { state.bgRowRevealed = true; revealBgPocketRow(); }
     });
     els.toleranceSlider.addEventListener('input', () => {
       state.settings.bgTolerance = Number(els.toleranceSlider.value); els.toleranceVal.textContent = String(state.settings.bgTolerance);
