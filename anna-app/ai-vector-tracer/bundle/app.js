@@ -1142,12 +1142,18 @@
   }
 
   function setWandingBg(on) {
-    if (on && !state.source) return;
-    state.wandingBg = !!on;
-    if (on) {
+    if (on && !state.source) {
+      showToast('Load an image first to remove pockets.', 'info', 2000);
+      return;
+    }
+    const next = !!on;
+    if (next === state.wandingBg) return;
+    state.wandingBg = next;
+    if (state.wandingBg) {
       state.pickingBg = false;
       if (state.erasing) setErasing(false);
       if (state.view === 'side') setView('vector');
+      showToast('Pocket wand active — click any remaining background area on the image.', 'info', 2800);
     }
     syncBgToolUI();
   }
@@ -1158,6 +1164,8 @@
     els.bgEyedropperBtn.setAttribute('aria-pressed', String(state.pickingBg));
     els.bgWandBtn.classList.toggle('is-active', state.wandingBg);
     els.bgWandBtn.setAttribute('aria-pressed', String(state.wandingBg));
+    const wandSpan = els.bgWandBtn.querySelector('span');
+    if (wandSpan) wandSpan.textContent = state.wandingBg ? 'Done picking' : 'Remove pocket';
     if (els.toolWand) {
       els.toolWand.classList.toggle('is-active', state.wandingBg);
       els.toolWand.setAttribute('aria-pressed', String(state.wandingBg));
