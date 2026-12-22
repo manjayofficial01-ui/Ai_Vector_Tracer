@@ -305,4 +305,63 @@ test('fixed palette from an AI plan is honored and sorted by coverage', () => {
   assert.deepStrictEqual(TraceCore._internals.parseHexPalette(['#abc', 'nope']).length, 1);
 });
 
+test('v2.1 engine: detectedBg, bgColor override, invertMono, speckle and layerStats', () => {
+  const w = 160, h = 160;
+  const data = makeCanvas(w, h, (ctx) => {
+    ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#f8fafc'; ctx.fillRect(40, 40, 80, 80);
+  });
+  const normal = TraceCore.trace(basePayload(data, w, h, { mode: 'mono', threshold: 128, invertMono: false }), ImageTracer);
+  const inverted = TraceCore.trace(basePayload(data, w, h, { mode: 'mono', threshold: 128, invertMono: true }), ImageTracer);
+  assert.strictEqual(normal.detectedBg, '#0f172a');
+  assert.ok(normal.segments > 0, 'segments reported');
+  assert.ok(Array.isArray(normal.layerStats) && normal.layerStats.length === normal.colors);
+  const totalShare = normal.layerStats.reduce((a, l) => a + l.share, 0);
+  assert.ok(totalShare > 98 && totalShare <= 101, `share sum=${totalShare}`);
+  assert.notStrictEqual(normal.svg, inverted.svg, 'invertMono swaps black/white polarity');
+
+  // Custom bgColor override removes the matching border even when specified explicitly
+  const removed = TraceCore.trace(basePayload(data, w, h, { colors: 4, removeBg: true, bgColor: '#0f172a', bgTolerance: 30 }), ImageTracer);
+  assert.deepStrictEqual(removed.palette, ['#f8fafc']);
+  assert.ok(removed.bgRemovedPixels > 0);
+
+  // Explicit speckle override drops tiny fragments without changing detail resolution
+  const noisy = makeCanvas(w, h, (ctx) => {
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#111111'; ctx.fillRect(20, 20, 60, 60);
+    ctx.fillStyle = '#dc2626'; ctx.fillRect(110, 110, 3, 3); // 9 px speck
+  });
+  const keepSpeck = TraceCore.trace(basePayload(noisy, w, h, { colors: 4, pathomit: 1, speckle: 0 }), ImageTracer);
+  const dropSpeck = TraceCore.trace(basePayload(noisy, w, h, { colors: 4, pathomit: 1, speckle: 20 }), ImageTracer);
+  assert.ok(keepSpeck.shapes >= dropSpeck.shapes, 'higher speckle removes tiny fragments');
+  assert.ok(!dropSpeck.palette.includes('#dc2626'), '9px red speck should be absorbed at speckle=20');
+});
+
+test('v2.1 svgUtils: transformSvg and measureSvg handle layers, recolor, precision, responsive, backdrop and minify', () => {
+  const raw = '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300" role="img">\n' +
+    '<path fill="#ffffff" d="M0.4 0.6L399.8 0.2L399.7 299.4L0.1 299.9Z"/>\n' +
+    '<path fill="#1b2b3f" d="M40.25 40.75L160.5 40.25L160.5 160.5L40.25 160.5Z"/>\n' +
+    '</svg>\n';
+  const u = TraceCore.svgUtils;
+  const hidden = u.transformSvg(raw, { hiddenLayers: new Set([0]), colorOverrides: { 1: '#e8622c' }, precision: 0, responsive: true, minify: true, backdrop: '#171715' });
+  assert.ok(!hidden.includes('\n'), 'minified SVG has no newlines');
+  assert.ok(!/^<svg[^>]*\bwidth="/.test(hidden), 'responsive <svg> omits fixed width');
+  assert.ok(!/^<svg[^>]*\bheight="/.test(hidden), 'responsive <svg> omits fixed height');
+  assert.ok(hidden.includes('viewBox="0 0 400 300"'));
+  assert.ok(hidden.includes('<rect '), 'backdrop rect inserted');
+  assert.ok(hidden.includes('fill="#e8622c"'), 'layer recolor applied');
+  assert.ok(!hidden.includes('fill="#ffffff"'), 'hidden layer removed');
+  assert.ok(!hidden.includes('160.5'), 'precision 0 rounds decimals');
+
+  const measured = u.measureSvg(hidden);
+  assert.strictEqual(measured.layers, 1);
+  assert.strictEqual(measured.colors, 1);
+  assert.deepStrictEqual(measured.palette, ['#e8622c']);
+  assert.ok(measured.bytes > 0 && measured.segments === 4);
+
+  const outline = u.transformSvg(raw, { outline: true, highlightLayer: 1 });
+  assert.ok(outline.includes('fill="none"'), 'outline renders stroke-only');
+  assert.ok(outline.includes('opacity="0.18"'), 'non-highlighted layer dims');
+});
+
 console.log(`\n${passed} checks passed.`);

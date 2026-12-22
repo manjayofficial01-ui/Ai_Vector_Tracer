@@ -1,8 +1,8 @@
 {
   "slug": "ai-vector-tracer",
   "name": "AI Vector Tracer",
-  "tagline": "Turn images into clean, editable SVG — on your device",
-  "description": "Convert logos, icons, drawings and scans into clean, editable SVG. One editable path per color, no watermark. Tracing runs locally with zero Energy cost; optional AI tuning uses your own provider key and is off by default.",
+  "tagline": "Vector Studio: trace, inspect, compare & export clean SVG on-device",
+  "description": "Turn logos, icons, drawings and scans into clean, editable SVG in a complete on-device Vector Studio.\n\n- Smart tracing controls: presets (Logo, Illustration, Photo, Sketch), Color & Black & white with Invert, Detail resolution readout, Smoothness, background removal with auto-detected swatch & eyedropper, and Advanced speckle & curve controls.\n- Direct comparison & inspection: Vector, Original, labeled Split wipe, synced Side-by-side with mirrored crosshair, Overlay opacity slider, Hold Space to peek Original, Fill/Outline/Both wireframe view, and Light/Dark/White/Black backdrops.\n- Live feedback & refinement: inline tracing indicator, size/shape delta badges, Undo/Redo history, Snapshot A/B comparison, Eraser mask tool with active badge, and interactive Color Layers (hover to highlight, hide/show, solo, live recolor, copy hex).\n- Confident Review & Export: live preview with quality report, inline filename rename, coordinate precision (0/1/2 dec), responsive viewBox-only SVG, minify, solid/transparent backdrop, syntax-highlighted SVG source viewer, Copy SVG, SVG, Vector PDF, and 2× PNG export.\n\nOne editable <path> per color, no watermark. Tracing runs 100% locally with zero Energy cost; optional AI assist uses your own provider key and is off by default.",
   "category": "creative",
   "logo_file": "icon.png"
 }

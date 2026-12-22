@@ -285,9 +285,9 @@
     return out;
   }
 
-  function removeEdgeBackground(data, w, h, tolerance) {
+  function removeEdgeBackground(data, w, h, tolerance, targetColor) {
     var total = w * h;
-    var bg = dominantBorderColor(data, w, h);
+    var bg = targetColor || dominantBorderColor(data, w, h);
     if (!bg) return 0;
 
     var tol = Math.max(0, Math.min(255, Number(tolerance) || 0));
@@ -800,7 +800,7 @@
     }
   }
 
-  function buildMonoRanks(data, w, h, threshold) {
+  function buildMonoRanks(data, w, h, threshold, invert) {
     var total = w * h;
     var ranks = new Int16Array(total).fill(TRANSPARENT);
     var black = 0, white = 0;
@@ -808,7 +808,9 @@
     for (p = 0, i = 0; p < total; p++, i += 4) {
       if (data[i + 3] < 128) continue;
       var lum = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
-      if (lum < threshold) {
+      var isDark = lum < threshold;
+      if (invert) isDark = !isDark;
+      if (isDark) {
         ranks[p] = 0; // black
         black++;
       } else {
@@ -893,7 +895,20 @@
     var pathomit = Math.max(1, Math.round(Number(params.pathomit) || 1));
     var parts = [];
     var shapeCount = 0;
+    var totalSegments = 0;
     var usedPalette = [];
+    var layerStats = [];
+
+    // Count exact pixel coverage per rank for accurate layer shares.
+    var rankPixels = new Uint32Array(palette.length);
+    var totalRanked = 0;
+    for (var rp = 0; rp < ranks.length; rp++) {
+      var rv = ranks[rp];
+      if (rv >= 0 && rv < palette.length) {
+        rankPixels[rv]++;
+        totalRanked++;
+      }
+    }
 
     for (var layer = 0; layer < palette.length; layer++) {
       // ImageTracer expects an indexed array with a 1-pixel border of -1.
@@ -934,9 +949,21 @@
       if (!d) continue;
 
       var color = palette[layer];
-      parts.push('<path fill="' + toHex(color) + '" d="' + d + '"/>');
+      var hex = toHex(color);
+      var segsHere = (d.match(/[MLQ]/g) || []).length;
+      var pxHere = rankPixels[layer] || 0;
+      parts.push('<path fill="' + hex + '" d="' + d + '"/>');
+      layerStats.push({
+        index: usedPalette.length,
+        color: hex,
+        shapes: shapesHere,
+        segments: segsHere,
+        pixels: pxHere,
+        share: totalRanked > 0 ? Math.round((pxHere / totalRanked) * 1000) / 10 : 0
+      });
       usedPalette.push(color);
       shapeCount += shapesHere;
+      totalSegments += segsHere;
     }
 
     if (!parts.length) {
@@ -951,6 +978,8 @@
       svg: svg,
       colors: usedPalette.length,
       shapes: shapeCount,
+      segments: totalSegments,
+      layerStats: layerStats,
       palette: usedPalette.map(toHex)
     };
   }
@@ -976,8 +1005,13 @@
     if (payload.strokes && payload.strokes.length) {
       eraseStrokes(data, w, h, payload.strokes);
     }
+    var borderBg = dominantBorderColor(data, w, h);
+    var detectedBg = borderBg ? toHex(borderBg) : null;
+    var bgRemovedPixels = 0;
     if (payload.removeBg) {
-      removeEdgeBackground(data, w, h, payload.bgTolerance);
+      var parsedBg = payload.bgColor ? parseHexPalette([payload.bgColor]) : [];
+      var targetBg = parsedBg.length ? parsedBg[0] : null;
+      bgRemovedPixels = removeEdgeBackground(data, w, h, payload.bgTolerance, targetBg);
     }
 
     var opaque = countOpaque(data, w, h);
@@ -988,7 +1022,7 @@
     var indexed;
     if (payload.mode === 'mono') {
       var threshold = Math.max(0, Math.min(255, Number(payload.threshold) || 128));
-      indexed = buildMonoRanks(data, w, h, threshold);
+      indexed = buildMonoRanks(data, w, h, threshold, !!payload.invertMono);
     } else {
       // Pick the palette from the unblurred image. Smoothing runs on the
       // traced contour points, so it can never invent extra colours.
@@ -1003,23 +1037,197 @@
 
     // Drop specks and pin-holes. Lower Detail settings drop larger fragments,
     // matching the idea that lower detail means less noise in a smaller file.
-    var minArea = Math.max(2, Math.round((Number(payload.pathomit) || 6) * 2));
+    // An explicit payload.speckle overrides the derived default.
+    var minArea;
+    if (payload.speckle !== undefined && payload.speckle !== null && isFinite(Number(payload.speckle))) {
+      var sp = Number(payload.speckle);
+      minArea = sp <= 0 ? 0 : Math.max(2, Math.round(sp));
+    } else {
+      minArea = Math.max(2, Math.round((Number(payload.pathomit) || 6) * 2));
+    }
     despeckleRanks(indexed.ranks, w, h, minArea);
 
     var result = traceLayers(indexed.ranks, w, h, indexed.palette, payload, outW, outH, nt);
+    result.detectedBg = detectedBg;
+    result.bgRemovedPixels = bgRemovedPixels;
     result.workingWidth = w;
     result.workingHeight = h;
     result.ms = Math.round(now() - started);
     return result;
   }
 
+  /* ---------------------------------------------------------------
+   * Pure SVG post-processing & inspection helpers.
+   * Used by the Layers panel and the Review & Export sheet.
+   * ------------------------------------------------------------- */
+  function normalizeHex(color) {
+    var h = String(color || '').trim().replace(/^#/, '');
+    if (/^[0-9a-fA-F]{3}$/.test(h)) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    if (!/^[0-9a-fA-F]{6}$/.test(h)) return null;
+    return '#' + h.toLowerCase();
+  }
+
+  function parseSvgParts(svg) {
+    var src = String(svg || '');
+    var openMatch = src.match(/<svg\b([^>]*)>/i);
+    var attrs = openMatch ? openMatch[1] : '';
+    function attrVal(name) {
+      var m = attrs.match(new RegExp('\\b' + name + '="([^"]*)"', 'i'));
+      return m ? m[1] : '';
+    }
+    var paths = [];
+    var pathRe = /<path\b([^>]*)\/>/gi;
+    var pm;
+    while ((pm = pathRe.exec(src)) !== null) {
+      var pa = pm[1];
+      var fm = pa.match(/\bfill="([^"]*)"/i);
+      var dm = pa.match(/\bd="([^"]*)"/i);
+      if (dm) {
+        paths.push({ fill: fm ? fm[1] : '#000000', d: dm[1] });
+      }
+    }
+    return {
+      width: attrVal('width'),
+      height: attrVal('height'),
+      viewBox: attrVal('viewBox'),
+      paths: paths
+    };
+  }
+
+  function roundPathD(d, precision) {
+    var p = precision === 0 ? 0 : precision === 2 ? 2 : 1;
+    var factor = Math.pow(10, p);
+    return String(d || '').replace(/-?\d+(?:\.\d+)?/g, function (num) {
+      var n = Math.round(Number(num) * factor) / factor;
+      if (n === 0 || !isFinite(n)) return '0';
+      return p === 0 ? String(Math.round(n)) : String(n);
+    });
+  }
+
+  function transformSvg(rawSvg, options) {
+    var opts = options || {};
+    var parsed = parseSvgParts(rawSvg);
+    var hidden = new Set();
+    if (opts.hiddenLayers) {
+      if (typeof opts.hiddenLayers.forEach === 'function') {
+        opts.hiddenLayers.forEach(function (idx) { hidden.add(Number(idx)); });
+      }
+    }
+    var overrides = opts.colorOverrides || {};
+    var precision = opts.precision === 0 ? 0 : opts.precision === 2 ? 2 : 1;
+    var responsive = !!opts.responsive;
+    var minify = !!opts.minify;
+    var backdrop = opts.backdrop && opts.backdrop !== 'none' ? normalizeHex(opts.backdrop) : null;
+    var outline = !!opts.outline; // preview-only helper
+
+    var vb = parsed.viewBox || ('0 0 ' + (parsed.width || 100) + ' ' + (parsed.height || 100));
+    var vbParts = vb.trim().split(/[\s,]+/).map(Number);
+    var vbX = isFinite(vbParts[0]) ? vbParts[0] : 0;
+    var vbY = isFinite(vbParts[1]) ? vbParts[1] : 0;
+    var vbW = isFinite(vbParts[2]) && vbParts[2] > 0 ? vbParts[2] : (Number(parsed.width) || 100);
+    var vbH = isFinite(vbParts[3]) && vbParts[3] > 0 ? vbParts[3] : (Number(parsed.height) || 100);
+
+    var openAttrs = ['xmlns="http://www.w3.org/2000/svg"'];
+    if (!responsive && parsed.width && parsed.height) {
+      openAttrs.push('width="' + parsed.width + '"');
+      openAttrs.push('height="' + parsed.height + '"');
+    }
+    openAttrs.push('viewBox="' + vb + '"');
+    openAttrs.push('role="img"');
+
+    var children = [];
+    if (backdrop) {
+      children.push('<rect x="' + vbX + '" y="' + vbY + '" width="' + vbW + '" height="' + vbH + '" fill="' + backdrop + '"/>');
+    }
+    var highlightIdx = (opts.highlightLayer !== undefined && opts.highlightLayer !== null) ? Number(opts.highlightLayer) : -1;
+    if (hidden.has(highlightIdx)) highlightIdx = -1;
+    var outlineDark = !!opts.outlineDark;
+    function hexLum(h) {
+      var n = normalizeHex(h);
+      if (!n) return 0;
+      var r = parseInt(n.slice(1, 3), 16), g = parseInt(n.slice(3, 5), 16), b = parseInt(n.slice(5, 7), 16);
+      return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+    }
+    for (var i = 0; i < parsed.paths.length; i++) {
+      if (hidden.has(i)) continue;
+      var orig = parsed.paths[i];
+      var fill = normalizeHex(overrides[i]) || normalizeHex(orig.fill) || orig.fill;
+      var d = (precision === 1) ? orig.d : roundPathD(orig.d, precision);
+      var extra = '';
+      if (highlightIdx >= 0 && highlightIdx !== i) extra += ' opacity="0.18"';
+      if (outline) {
+        var stroke = fill;
+        var lum = hexLum(fill);
+        if (!outlineDark && lum > 0.72) stroke = '#2f45e0';
+        else if (outlineDark && lum < 0.25) stroke = '#7f93ff';
+        extra += ' fill="none" stroke="' + stroke + '" stroke-width="' + Math.max(1.2, Math.round(Math.max(vbW, vbH) / 360) * 10) / 10 + '"';
+        children.push('<path data-layer="' + i + '" d="' + d + '"' + extra + '/>');
+      } else {
+        children.push('<path fill="' + fill + '" d="' + d + '"' + extra + '/>');
+      }
+    }
+
+    var nl = minify ? '' : '\n';
+    var indent = minify ? '' : '  ';
+    if (!children.length) {
+      return '<svg ' + openAttrs.join(' ') + '></svg>' + (minify ? '' : '\n');
+    }
+    return '<svg ' + openAttrs.join(' ') + '>' + nl +
+      children.map(function (c) { return indent + c; }).join(nl) +
+      nl + '</svg>' + (minify ? '' : '\n');
+  }
+
+  function utf8ByteLength(str) {
+    if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(str).length;
+    if (typeof Buffer !== 'undefined') return Buffer.byteLength(str, 'utf8');
+    return String(str).length;
+  }
+
+  function measureSvg(svgString) {
+    var src = String(svgString || '');
+    var parsed = parseSvgParts(src);
+    var shapes = 0;
+    var segments = 0;
+    var colors = [];
+    var seen = new Set();
+    for (var i = 0; i < parsed.paths.length; i++) {
+      var p = parsed.paths[i];
+      var mCount = (p.d.match(/M/g) || []).length;
+      // Only count outer shapes approximately as M commands? Use segments accurately
+      // and keep layerStats for exact outer shape counts when available.
+      shapes += mCount;
+      segments += (p.d.match(/[MLQ]/g) || []).length;
+      var norm = normalizeHex(p.fill) || p.fill;
+      if (!seen.has(norm)) { seen.add(norm); colors.push(norm); }
+    }
+    return {
+      bytes: utf8ByteLength(src),
+      layers: parsed.paths.length,
+      colors: colors.length,
+      palette: colors,
+      subpaths: shapes,
+      segments: segments,
+      width: parsed.width,
+      height: parsed.height,
+      viewBox: parsed.viewBox
+    };
+  }
+
   return {
     trace: trace,
+    svgUtils: {
+      normalizeHex: normalizeHex,
+      parseSvgParts: parseSvgParts,
+      roundPathD: roundPathD,
+      transformSvg: transformSvg,
+      measureSvg: measureSvg
+    },
     // Exported for focused tests.
     _internals: {
       normalizeAlpha: normalizeAlpha,
       eraseStrokes: eraseStrokes,
       removeEdgeBackground: removeEdgeBackground,
+      dominantBorderColor: dominantBorderColor,
       buildColorRanks: buildColorRanks,
       assignRanksToPalette: assignRanksToPalette,
       despeckleRanks: despeckleRanks,

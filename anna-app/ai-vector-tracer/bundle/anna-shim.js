@@ -63,6 +63,7 @@ async function main() {
       const set = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined) el.value = String(v); };
       set("presetSelect", s.preset); set("colorsSlider", s.colors); set("colorsNumber", s.colors);
       set("thresholdSlider", s.threshold); set("toleranceSlider", s.bgTolerance);
+      set("speckleSlider", s.speckle); set("curveSlider", s.curve);
       if (s.mode === "mono" || s.mode === "color") {
         const r = document.querySelector('input[name="mode"][value="' + s.mode + '"]');
         if (r) r.checked = true;
@@ -77,7 +78,10 @@ async function main() {
       }
       const rb = document.getElementById("removeBg");
       if (rb) rb.checked = !!s.removeBg;
+      const im = document.getElementById("invertMono");
+      if (im) im.checked = !!s.invertMono;
       document.querySelectorAll(".settings input, .settings select").forEach((el) => {
+        if (el.id === "presetSelect") return;
         el.dispatchEvent(new Event(el.tagName === "SELECT" ? "change" : "input", { bubbles: true }));
       });
       note("Anna · restored from your account");
@@ -97,7 +101,10 @@ async function main() {
           preset: document.getElementById("presetSelect")?.value,
           colors: Number(document.getElementById("colorsSlider")?.value),
           threshold: Number(document.getElementById("thresholdSlider")?.value),
+          invertMono: !!document.getElementById("invertMono")?.checked,
           bgTolerance: Number(document.getElementById("toleranceSlider")?.value),
+          speckle: Number(document.getElementById("speckleSlider")?.value || 0),
+          curve: Number(document.getElementById("curveSlider")?.value || 0),
           mode: document.querySelector('input[name="mode"]:checked')?.value,
           detail: document.querySelector('input[name="detail"]:checked')?.value,
           smooth: document.querySelector('input[name="smooth"]:checked')?.value,
