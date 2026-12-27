@@ -8,7 +8,7 @@
 
 🇳🇵 Made in Nepal by **ViboCoder — Manjay Dongol**
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-blue.svg)](LICENSE)
 [![GitHub](https://img.shields.io/badge/GitHub-manjoyofficial01--ui-181717?logo=github)](https://github.com/manjayofficial01-ui)
 
 [GitHub Profile](https://github.com/manjayofficial01-ui) · [Web App](https://ai-vector-tracer.vercel.app) · [Anna App](https://anna.partners)
@@ -165,6 +165,6 @@ your API key is stored locally in the browser and requests go directly to your p
 
 ## License
 
-[MIT](LICENSE) — © 2026 Manjay Dongol (ViboCoder), Nepal 🇳🇵
+[MITNC-1.0](LICENSE) — © 2026 Manjay Dongol (ViboCoder), Nepal 🇳🇵
 
 [GitHub Profile](https://github.com/manjayofficial01-ui)
